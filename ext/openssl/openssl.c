@@ -3601,7 +3601,10 @@ PHP_FUNCTION(openssl_csr_get_subject)
 
 	array_init(return_value);
 	add_assoc_name_entry(return_value, NULL, subject, use_shortnames);
-	return;
+
+	if (!csr_resource) {
+		X509_REQ_free(csr);
+	}
 }
 /* }}} */
 
@@ -3645,6 +3648,11 @@ PHP_FUNCTION(openssl_csr_get_public_key)
 	orig_key = X509_REQ_get_pubkey(csr);
 	tpubkey = orig_key ? php_openssl_extract_public_key(orig_key) : NULL;
 	EVP_PKEY_free(orig_key);
+
+	if (!csr_resource) {
+		/* We need to free the original CSR if it was freshly created */
+		X509_REQ_free(csr);
+	}
 
 	if (tpubkey == NULL) {
 		php_openssl_store_errors();
