@@ -450,7 +450,7 @@ static int is_userinfo_valid(char *str)
 	const char *valid = "-._~!$&'()*+,;=:";
 	const char *p = str;
 	while (p - str < strlen(str)) {
-		if (isalpha(*p) || isdigit(*p) || strchr(valid, *p)) {
+		if (isalpha((unsigned char)*p) || isdigit((unsigned char)*p) || strchr(valid, *p)) {
 			p++;
 		} else if (*p == '%' && p - str <= strlen(str) - 3 && isdigit(*(p+1)) && isxdigit(*(p+2))) {
 			p += 3;
