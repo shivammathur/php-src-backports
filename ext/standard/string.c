@@ -3231,9 +3231,9 @@ PHPAPI void php_stripcslashes(char *str, int *len)
 				case 'f':  *target++='\f'; nlen--; break;
 				case '\\': *target++='\\'; nlen--; break;
 				case 'x':
-					if (source+1 < end && isxdigit((int)(*(source+1)))) {
+					if (source+1 < end && isxdigit((unsigned char)source[1])) {
 						numtmp[0] = *++source;
-						if (source+1 < end && isxdigit((int)(*(source+1)))) {
+						if (source+1 < end && isxdigit((unsigned char)source[1])) {
 							numtmp[1] = *++source;
 							numtmp[2] = '\0';
 							nlen-=3;
@@ -3976,7 +3976,7 @@ static void php_hebrev(INTERNAL_FUNCTION_PARAMETERS, int convert_newlines)
 				block_end++;
 				block_length++;
 			}
-			while ((_isblank((int)*tmp) || ispunct((int)*tmp)) && *tmp!='/' && *tmp!='-' && block_end > block_start) {
+			while ((_isblank((int)*tmp) || ispunct((unsigned char)*tmp)) && *tmp!='/' && *tmp!='-' && block_end > block_start) {
 				tmp--;
 				block_end--;
 			}
@@ -4368,7 +4368,7 @@ int php_tag_find(char *tag, int len, char *set) {
 				done =1;
 				break;
 			default:
-				if (!isspace((int)c)) {
+				if (!isspace((unsigned char)c)) {
 					if (state == 0) {
 						state=1;
 						if (c != '/')
@@ -4453,7 +4453,7 @@ PHPAPI size_t php_strip_tags_ex(char *rbuf, int len, int *stateptr, char *allow,
 				if (in_q) {
 					break;
 				}
-				if (isspace(*(p + 1)) && !allow_tag_spaces) {
+				if (isspace((unsigned char)*(p + 1)) && !allow_tag_spaces) {
 					goto reg_char;
 				}
 				if (state == 0) {
@@ -4629,12 +4629,12 @@ PHPAPI size_t php_strip_tags_ex(char *rbuf, int len, int *stateptr, char *allow,
 			case 'e':
 				/* !DOCTYPE exception */
 				if (state==3 && p > buf+6
-						     && tolower(*(p-1)) == 'p'
-					         && tolower(*(p-2)) == 'y'
-						     && tolower(*(p-3)) == 't'
-						     && tolower(*(p-4)) == 'c'
-						     && tolower(*(p-5)) == 'o'
-						     && tolower(*(p-6)) == 'd') {
+						     && tolower((unsigned char)*(p-1)) == 'p'
+					         && tolower((unsigned char)*(p-2)) == 'y'
+						     && tolower((unsigned char)*(p-3)) == 't'
+						     && tolower((unsigned char)*(p-4)) == 'c'
+						     && tolower((unsigned char)*(p-5)) == 'o'
+						     && tolower((unsigned char)*(p-6)) == 'd') {
 					state = 1;
 					break;
 				}

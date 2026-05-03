@@ -1005,7 +1005,7 @@ PHPAPI char *_php_math_number_format(double d, int dec, char dec_point, char tho
 
 	tmplen = spprintf(&tmpbuf, 0, "%.*F", dec, d);
 
-	if (tmpbuf == NULL || !isdigit((int)tmpbuf[0])) {
+	if (tmpbuf == NULL || !isdigit((unsigned char)tmpbuf[0])) {
 		return tmpbuf;
 	}
 

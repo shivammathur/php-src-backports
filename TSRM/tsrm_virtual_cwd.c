@@ -594,7 +594,7 @@ no_realpath:
 		is_unc = 0;
 		if (path_length >= 2 && path[1] == ':') {			
 			state->cwd = (char *) realloc(state->cwd, 2 + 1);
-			state->cwd[0] = toupper(path[0]);
+			state->cwd[0] = toupper((unsigned char)path[0]);
 			state->cwd[1] = ':';
 			state->cwd[2] = '\0';
 			state->cwd_length = 2;
