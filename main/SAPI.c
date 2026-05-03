@@ -155,7 +155,7 @@ static void sapi_read_post_data(TSRMLS_D)
 				*p = 0;
 				break;
 			default:
-				*p = tolower(*p);
+				*p = tolower((unsigned char)*p);
 				break;
 		}
 	}
@@ -606,7 +606,7 @@ SAPI_API int sapi_header_op(sapi_header_op_enum op, void *arg TSRMLS_DC)
 	header_line = estrndup(header_line, header_line_len);
 
 	/* cut of trailing spaces, linefeeds and carriage-returns */
-	while(header_line_len && isspace(header_line[header_line_len-1])) 
+	while(header_line_len && isspace((unsigned char)header_line[header_line_len-1]))
 		  header_line[--header_line_len]='\0';
 	
 	if (op == SAPI_HEADER_DELETE) {
@@ -719,7 +719,7 @@ SAPI_API int sapi_header_op(sapi_header_op_enum op, void *arg TSRMLS_DC)
 					int ptr_len=0, result_len = 0, newlen = 0;
 
 					/* skip white space */
-					while (isspace(*ptr)) {
+					while (isspace((unsigned char)*ptr)) {
 						ptr++;
 					}
 

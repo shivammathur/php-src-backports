@@ -1207,7 +1207,7 @@ static int strToMatch(char* str ,char *retstr)
 		if( *str == '-' ){
 			*retstr =  '_';
 		} else {
-			*retstr = tolower(*str);
+			*retstr = tolower((unsigned char)*str);
 		}
             str++;
             retstr++;

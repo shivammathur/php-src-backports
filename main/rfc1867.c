@@ -481,7 +481,7 @@ static int multipart_buffer_headers(multipart_buffer *self, zend_llist *header T
 		char *value = NULL;
 
 		/* space in the beginning means same header */
-		if (!isspace(line[0])) {
+		if (!isspace((unsigned char)line[0])) {
 			value = strchr(line, ':');
 		}
 
@@ -497,7 +497,7 @@ static int multipart_buffer_headers(multipart_buffer *self, zend_llist *header T
 			}
 
 			*value = '\0';
-			do { value++; } while(isspace(*value));
+			do { value++; } while(isspace((unsigned char)*value));
 
 			key = estrdup(line);
 			smart_str_appends(&buf_value, value);
@@ -615,7 +615,7 @@ static char *php_ap_getword_conf(char **line TSRMLS_DC)
 	}
 #endif
 
-	while (*str && isspace(*str)) {
+	while (*str && isspace((unsigned char)*str)) {
 		++str;
 	}
 
@@ -651,7 +651,7 @@ look_for_quote:
 	} else {
 
 		strend = str;
-		while (*strend && !isspace(*strend)) {
+		while (*strend && !isspace((unsigned char)*strend)) {
 			++strend;
 		}
 		res = substring_conf(str, strend - str, 0 TSRMLS_CC);
@@ -918,7 +918,7 @@ SAPI_API SAPI_POST_HANDLER_FUNC(rfc1867_post_handler) /* {{{ */
 				goto fileupload_done;
 			}
 
-			while (isspace(*cd)) {
+			while (isspace((unsigned char)*cd)) {
 				++cd;
 			}
 
@@ -926,7 +926,7 @@ SAPI_API SAPI_POST_HANDLER_FUNC(rfc1867_post_handler) /* {{{ */
 			{
 				char *key = NULL, *word = pair;
 
-				while (isspace(*cd)) {
+				while (isspace((unsigned char)*cd)) {
 					++cd;
 				}
 
