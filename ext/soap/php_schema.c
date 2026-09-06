@@ -2141,6 +2141,10 @@ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashT
 		if (ctx->attributeGroups != NULL) {
 			tmp = (sdlTypePtr*)schema_find_by_ref(ctx->attributeGroups, attr->ref);
 			if (tmp) {
+				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp)) {
+					soap_error1(E_ERROR, "Parsing Schema: recursive attributeGroup 'ref' attribute '%s'", attr->ref);
+				}
+				zend_hash_index_update(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp, tmp, sizeof(sdlTypePtr), NULL);
 				if ((*tmp)->attributes) {
 					zend_hash_internal_pointer_reset((*tmp)->attributes);
 					while (zend_hash_get_current_data((*tmp)->attributes,(void**)&tmp_attr) == SUCCESS) {
@@ -2178,6 +2182,7 @@ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashT
 						}
 					}
 				}
+				zend_hash_index_del(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp);
 			}
 		}
 		efree(attr->ref);
@@ -2192,6 +2197,9 @@ static void schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr model)
 			sdlTypePtr *tmp;
 
 			if (ctx->sdl->groups && zend_hash_find(ctx->sdl->groups, model->u.group_ref, strlen(model->u.group_ref)+1, (void**)&tmp) == SUCCESS) {
+				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp)) {
+					soap_error1(E_ERROR, "Parsing Schema: recursive group 'ref' attribute '%s'", model->u.group_ref);
+				}
 				schema_type_fixup(ctx,*tmp);
 				efree(model->u.group_ref);
 				model->kind = XSD_CONTENT_GROUP;
@@ -2238,6 +2246,8 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
 {
 	sdlTypePtr *tmp;
 	sdlAttributePtr *attr;
+
+	zend_hash_index_update(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)type, &type, sizeof(sdlTypePtr), NULL);
 
 	if (type->ref != NULL) {
 		if (ctx->sdl->elements != NULL) {
@@ -2289,6 +2299,7 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
 			}
 		}
 	}
+	zend_hash_index_del(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)type);
 }
 
 void schema_pass2(sdlCtx *ctx)
