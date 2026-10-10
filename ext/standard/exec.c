@@ -310,6 +310,97 @@ PHP_FUNCTION(passthru)
 }
 /* }}} */
 
+#ifndef PHP_WIN32
+/* Check whether a multibyte character has a byte that the shell can read as syntax. */
+static zend_bool php_escape_shell_mb_has_syntax(const char *s, int len)
+{
+	int i;
+	for (i = 0; i < len; i++) {
+		if ((unsigned char) s[i] < 0x80 && !ZEND_IS_DIGIT(s[i])) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* No multibyte encoding has trail bytes below 0x30, but BSD libc accepts any trail byte for GBK, Big5, Shift_JIS and EUC. */
+static zend_bool php_escape_shell_mb_is_bogus(const char *s, int len)
+{
+	int i;
+	for (i = 1; i < len; i++) {
+		unsigned char c = (unsigned char) s[i];
+
+		/* Longer characters have no ASCII bytes other than digits either. */
+		if (c < 0x30 || (len > 2 && c < 0x80 && !ZEND_IS_DIGIT(c))) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* Split a digit from a preceding lead byte, as they can start a GB18030 character. */
+static size_t php_escape_shell_split_digit(char *out, size_t y, char quote)
+{
+	if (y > 1 && ZEND_IS_DIGIT(out[y - 1]) && (unsigned char) out[y - 2] >= 0x80) {
+		out[y + 1] = out[y - 1];
+		out[y - 1] = quote;
+		out[y] = quote;
+		y += 2;
+	}
+	return y;
+}
+
+/* Keep a preceding lead byte from taking the next byte as part of its character. */
+static size_t php_escape_shell_cmd_sync(char *out, size_t y, char quote)
+{
+	if (y > 0 && (unsigned char) out[y - 1] >= 0x80) {
+		out[y++] = quote;
+		out[y++] = quote;
+	}
+	return y;
+}
+#else
+/* CreateProcessA uses the active ANSI code page. */
+typedef struct {
+	UINT cp;
+	UINT max_len;
+	zend_bool validate;
+} php_escape_shell_win32_decoder;
+
+static void php_escape_shell_win32_decoder_init(php_escape_shell_win32_decoder *dec)
+{
+	CPINFO info;
+	dec->cp = GetACP();
+	dec->max_len = GetCPInfo(dec->cp, &info) ? info.MaxCharSize : 0;
+	/* Stateful code pages do not support per-character validation. */
+	dec->validate = dec->max_len > 0
+		&& MultiByteToWideChar(dec->cp, MB_ERR_INVALID_CHARS, "a", 1, NULL, 0) > 0;
+}
+
+/* Length of the character at s as the decoder sees it, or -1 if s does not
+ * start a valid character. */
+static int php_escape_shell_win32_mblen(const php_escape_shell_win32_decoder *dec, const char *s, size_t rem)
+{
+	size_t n;
+	if ((unsigned char) *s < 0x80) {
+		return 1;
+	}
+	if (!dec->validate) {
+		/* Fail closed when the code page cannot be validated. */
+		return -1;
+	}
+	if (dec->max_len == 1) {
+		return 1;
+	}
+	for (n = 1; n <= dec->max_len && n <= rem; n++) {
+		if (MultiByteToWideChar(dec->cp, MB_ERR_INVALID_CHARS, s, (int) n, NULL, 0) > 0) {
+			return (int) n;
+		}
+	}
+	return -1;
+}
+#endif
+
 /* {{{ php_escape_shell_cmd
    Escape all chars that could possibly be used to
    break out of a shell command
@@ -321,11 +412,17 @@ PHP_FUNCTION(passthru)
 */
 PHPAPI char *php_escape_shell_cmd(char *str)
 {
-	register int x, y;
+	register size_t x, y;
 	size_t l = strlen(str);
-	uint64_t estimate = (2 * (uint64_t)l) + 1;
+	uint64_t estimate = (4 * (uint64_t)l) + 1;
 	char *cmd;
+#ifndef PHP_WIN32
 	char *p = NULL;
+	/* End of the last multibyte character in str. */
+	size_t mb_end = 0;
+#else
+	php_escape_shell_win32_decoder dec;
+#endif
 
 	TSRMLS_FETCH();
 
@@ -335,21 +432,55 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 		return NULL;
 	}
 
-	cmd = safe_emalloc(2, l, 1);
+	cmd = safe_emalloc(4, l, 1);
+#ifdef PHP_WIN32
+	php_escape_shell_win32_decoder_init(&dec);
+#else
+	/* Do not continue a character left incomplete by an earlier call. */
+	php_mb_reset();
+#endif
 
 	for (x = 0, y = 0; x < l; x++) {
-		int mb_len = php_mblen(str + x, (l - x));
+#ifndef PHP_WIN32
+		int mb_len = x < mb_end ? 1 : php_mblen(str + x, (l - x));
+#else
+		int mb_len = php_escape_shell_win32_mblen(&dec, str + x, l - x);
+#endif
 
 		/* skip non-valid multibyte characters */
 		if (mb_len < 0) {
+#ifndef PHP_WIN32
+			php_mb_reset();
+#endif
 			continue;
-		} else if (mb_len > 1) {
+		}
+#ifndef PHP_WIN32
+		if (mb_len > 1) {
+			/* Skip the lead byte of a character the libc should have rejected, as glibc does. */
+			if (php_escape_shell_mb_is_bogus(str + x, mb_len)) {
+				php_mb_reset();
+				continue;
+			}
+			mb_end = x + mb_len;
+			/* Escape each byte of a character that can hold shell syntax. */
+			if (php_escape_shell_mb_has_syntax(str + x, mb_len)) {
+				mb_len = 1;
+			}
+		}
+#endif
+		if (mb_len > 1) {
 			memcpy(cmd + y, str + x, mb_len);
 			y += mb_len;
 			x += mb_len - 1;
 			continue;
 		}
 
+#ifndef PHP_WIN32
+		/* A digit after a lead byte can start a GB18030 character that takes the next byte. */
+		if (ZEND_IS_DIGIT(str[x])) {
+			y = php_escape_shell_cmd_sync(cmd, y, p ? *p : '\'');
+		}
+#endif
 		switch (str[x]) {
 #ifndef PHP_WIN32
 			case '"':
@@ -359,6 +490,7 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 				} else if (p && *p == str[x]) {
 					p = NULL;
 				} else {
+					y = php_escape_shell_cmd_sync(cmd, y, p ? *p : '\'');
 					cmd[y++] = '\\';
 				}
 				cmd[y++] = str[x];
@@ -368,6 +500,7 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 				output PATH whil ^%PATH^% not. escapeshellcmd will escape all %.
 			*/
 			case '%':
+			case '!':
 			case '"':
 			case '\'':
 #endif
@@ -395,6 +528,15 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 #ifdef PHP_WIN32
 				cmd[y++] = '^';
 #else
+				if (p && x < mb_end) {
+					/* Leave the quoted string, where the backslash would be kept. */
+					cmd[y++] = *p;
+					cmd[y++] = '\\';
+					cmd[y++] = str[x];
+					cmd[y++] = *p;
+					break;
+				}
+				y = php_escape_shell_cmd_sync(cmd, y, p ? *p : '\'');
 				cmd[y++] = '\\';
 #endif
 				/* fall-through */
@@ -405,7 +547,7 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 	}
 	cmd[y] = '\0';
 
-	if (y - 1 > cmd_max_len) {
+	if (y > cmd_max_len + 1) {
 		php_error_docref(NULL TSRMLS_CC, E_ERROR, "Escaped command exceeds the allowed length of %d bytes", cmd_max_len);
 		efree(cmd);
 		return NULL;
@@ -425,10 +567,18 @@ PHPAPI char *php_escape_shell_cmd(char *str)
  */
 PHPAPI char *php_escape_shell_arg(char *str)
 {
-	int x, y = 0;
+	size_t x, y = 0;
 	size_t l = strlen(str);
 	char *cmd;
 	uint64_t estimate = (4 * (uint64_t)l) + 3;
+#ifdef PHP_WIN32
+	php_escape_shell_win32_decoder dec;
+	/* Backslash characters at the end of the output, not bytes inside a character. */
+	size_t trailing_backslashes = 0;
+#else
+	/* End of the last multibyte character in str and of the last one in the output, which is not split. */
+	size_t mb_end = 0, mb_out = 0;
+#endif
 
 	TSRMLS_FETCH();
 
@@ -441,32 +591,69 @@ PHPAPI char *php_escape_shell_arg(char *str)
 	cmd = safe_emalloc(4, l, 3); /* worst case */
 
 #ifdef PHP_WIN32
+	php_escape_shell_win32_decoder_init(&dec);
 	cmd[y++] = '"';
 #else
+	/* Do not continue a character left incomplete by an earlier call. */
+	php_mb_reset();
 	cmd[y++] = '\'';
 #endif
 
 	for (x = 0; x < l; x++) {
-		int mb_len = php_mblen(str + x, (l - x));
+#ifndef PHP_WIN32
+		int mb_len = x < mb_end ? 1 : php_mblen(str + x, (l - x));
+#else
+		int mb_len = php_escape_shell_win32_mblen(&dec, str + x, l - x);
+#endif
 
 		/* skip non-valid multibyte characters */
 		if (mb_len < 0) {
+#ifndef PHP_WIN32
+			php_mb_reset();
+#endif
 			continue;
-		} else if (mb_len > 1) {
+		}
+#ifndef PHP_WIN32
+		if (mb_len > 1) {
+			/* Skip the lead byte of a character the libc should have rejected, as glibc does. */
+			if (php_escape_shell_mb_is_bogus(str + x, mb_len)) {
+				php_mb_reset();
+				continue;
+			}
+			mb_end = x + mb_len;
+			/* Escape each byte of a character that can hold a quote. */
+			if (php_escape_shell_mb_has_syntax(str + x, mb_len)) {
+				mb_len = 1;
+			}
+		}
+#endif
+		if (mb_len > 1) {
 			memcpy(cmd + y, str + x, mb_len);
 			y += mb_len;
 			x += mb_len - 1;
+#ifdef PHP_WIN32
+			trailing_backslashes = 0;
+#else
+			mb_out = y;
+#endif
 			continue;
 		}
 
+#ifdef PHP_WIN32
+		trailing_backslashes = str[x] == '\\' ? trailing_backslashes + 1 : 0;
+#endif
 		switch (str[x]) {
 #ifdef PHP_WIN32
 		case '"':
 		case '%':
+		case '!':
 			cmd[y++] = ' ';
 			break;
 #else
 		case '\'':
+			if (y != mb_out) {
+				y = php_escape_shell_split_digit(cmd, y, '\'');
+			}
 			cmd[y++] = '\'';
 			cmd[y++] = '\\';
 			cmd[y++] = '\'';
@@ -477,13 +664,20 @@ PHPAPI char *php_escape_shell_arg(char *str)
 		}
 	}
 #ifdef PHP_WIN32
+	if (trailing_backslashes % 2) {
+		cmd[y++] = '\\';
+	}
+
 	cmd[y++] = '"';
 #else
+	if (y != mb_out) {
+		y = php_escape_shell_split_digit(cmd, y, '\'');
+	}
 	cmd[y++] = '\'';
 #endif
 	cmd[y] = '\0';
 
-	if (y - 1 > cmd_max_len) {
+	if (y > cmd_max_len + 1) {
 		php_error_docref(NULL TSRMLS_CC, E_ERROR, "Escaped argument exceeds the allowed length of %d bytes", cmd_max_len);
 		efree(cmd);
 		return NULL;
