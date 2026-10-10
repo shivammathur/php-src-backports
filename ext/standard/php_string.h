@@ -154,11 +154,14 @@ PHPAPI char *php_strerror(int errnum);
 
 #ifndef HAVE_MBLEN
 # define php_mblen(ptr, len) 1
+# define php_mb_reset() ((void) 0)
 #else
 # if defined(_REENTRANT) && defined(HAVE_MBRLEN) && defined(HAVE_MBSTATE_T)
 #  define php_mblen(ptr, len) ((ptr) == NULL ? memset(&BG(mblen_state), 0, sizeof(BG(mblen_state))): (int)mbrlen(ptr, len, &BG(mblen_state)))
+#  define php_mb_reset() memset(&BG(mblen_state), 0, sizeof(BG(mblen_state)))
 # else
 #  define php_mblen(ptr, len) mblen(ptr, len)
+#  define php_mb_reset() ((void) mblen(NULL, 0))
 # endif
 #endif
 
