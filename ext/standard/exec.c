@@ -283,11 +283,13 @@ char *php_escape_shell_cmd(char *str) {
 	l = strlen(str);
 	cmd = safe_emalloc(2, l, 1);
 	
+	php_mb_reset();
 	for (x = 0, y = 0; x < l; x++) {
 		int mb_len = php_mblen(str + x, (l - x));
 
 		/* skip non-valid multibyte characters */
 		if (mb_len < 0) {
+			php_mb_reset();
 			continue;
 		} else if (mb_len > 1) {
 			memcpy(cmd + y, str + x, mb_len);
@@ -367,11 +369,13 @@ char *php_escape_shell_arg(char *str) {
 	cmd[y++] = '\'';
 #endif
 
+	php_mb_reset();
 	for (x = 0; x < l; x++) {
 		int mb_len = php_mblen(str + x, (l - x));
 
 		/* skip non-valid multibyte characters */
 		if (mb_len < 0) {
+			php_mb_reset();
 			continue;
 		} else if (mb_len > 1) {
 			memcpy(cmd + y, str + x, mb_len);
