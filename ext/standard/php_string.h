@@ -161,6 +161,7 @@ PHPAPI char *php_strerror(int errnum);
 #  define php_mblen(ptr, len) mblen(ptr, len)
 # endif
 #endif
+#define php_mb_reset() php_ignore_value(php_mblen(NULL, 0))
 
 void register_string_constants(INIT_FUNC_ARGS);
 
