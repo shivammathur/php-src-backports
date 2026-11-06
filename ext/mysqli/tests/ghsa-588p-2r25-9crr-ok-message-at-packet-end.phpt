@@ -1,0 +1,40 @@
+--TEST--
+GHSA-588p-2r25-9crr (Heap over-reads in mysqlnd packet parsers - ok packet message ending at the packet end)
+--SKIPIF--
+<?php
+if (!extension_loaded('mysqli')) die('skip mysqli extension not available');
+?>
+--INI--
+mysqlnd.net_cmd_buffer_size=4096
+--FILE--
+<?php
+require_once 'fake_server.inc';
+
+$port = 33305;
+$process = run_fake_server_in_background('ok_message_at_packet_end', $port);
+$process->wait();
+
+try {
+    $conn = new mysqli("127.0.0.1", "root", "", "", $port);
+    var_dump($conn->select_db("test"));
+    $conn->close();
+} catch (mysqli_sql_exception $e) {
+    echo $e->getMessage(), PHP_EOL;
+}
+
+$process->terminate(true);
+
+print "done!";
+?>
+--EXPECTF--
+[*] Server started
+[*] Connection established
+[*] Sending - Server Greeting: 580000000a352e352e352d31302e352e31382d4d6172696144420003000000473e3f6047257c6700fef7080200ff81150000000000000f0000006c6b55463f49335f686c6431006d7973716c5f6e61746976655f70617373776f7264
+[*] Received: %x
+[*] Sending - Server OK: 0700000200000002000000
+[*] Received: 050000000274657374
+[*] Sending - OK [message at the packet end]: 4096 bytes
+bool(true)
+[*] Received: 0100000001
+[*] Server finished
+done!
