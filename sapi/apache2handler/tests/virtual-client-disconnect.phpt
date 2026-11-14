@@ -1,0 +1,53 @@
+--TEST--
+Apache: virtual() still runs after an ignored client disconnect
+--SKIPIF--
+<?php
+if (!extension_loaded('sockets')) die('skip sockets extension not available');
+include "skipif.inc"; ?>
+--FILE--
+<?php
+require_once "tester.inc";
+$code = array(
+    'index.php' => <<<EOT
+<?php
+ignore_user_abort(true);
+echo str_repeat('A', 65536);
+flush();
+usleep(300000);
+for (\$i = 0; \$i < 32; \$i++) {
+    echo str_repeat('B', 65536);
+    flush();
+}
+\$result = virtual('/child.php');
+file_put_contents(dirname(__FILE__) . '/result', var_export(\$result, true) . ',' . connection_aborted());
+EOT
+    ,
+    'child.php' => '<?php file_put_contents(dirname(__FILE__) . "/child-ran", "yes");',
+);
+$tester = new Tester('', $code);
+$tester->start();
+$tester->expectLogStartNotices();
+$socket = socket_create(AF_INET, SOCK_STREAM, 0);
+socket_connect($socket, '127.0.0.1', $tester->getPort());
+socket_write($socket, "GET /index.php HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+socket_read($socket, 128);
+socket_set_option($socket, SOL_SOCKET, SO_LINGER, array('l_onoff' => 1, 'l_linger' => 0));
+socket_close($socket);
+$result = $tester->getDocRoot() . '/result';
+for ($i = 0; $i < 100 && !file_exists($result); $i++) {
+    usleep(50000);
+    clearstatcache();
+}
+if (!file_exists($result) || file_get_contents($result) !== 'true,1'
+        || !file_exists($tester->getDocRoot() . '/child-ran')) {
+    $tester->error('virtual() did not run after the ignored disconnect');
+}
+$tester->terminate();
+$tester->expectLogTerminatingNotices();
+$tester->close();
+?>
+Done
+--EXPECT--
+Done
+--CLEAN--
+<?php require_once "tester.inc"; Tester::clean(); ?>
