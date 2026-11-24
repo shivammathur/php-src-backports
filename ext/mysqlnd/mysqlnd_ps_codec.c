@@ -280,7 +280,7 @@ void ps_fetch_time(zval *zv, const MYSQLND_FIELD * const field,
 	zend_uchar *p = *row;
 	DBG_ENTER("ps_fetch_time");
 
-	if ((length = php_mysqlnd_net_field_length(row))) {
+	if ((length = php_mysqlnd_net_field_length(row, pack_len))) {
 		zend_uchar *to;
 
 		if (UNEXPECTED(ps_fetch_is_packet_over_read_with_variable_length(pack_len, row, p, length))) {
@@ -343,7 +343,7 @@ void ps_fetch_date(zval *zv, const MYSQLND_FIELD * const field,
 	zend_uchar *p = *row;
 	DBG_ENTER("ps_fetch_date");
 
-	if ((length = php_mysqlnd_net_field_length(row))) {
+	if ((length = php_mysqlnd_net_field_length(row, pack_len))) {
 		zend_uchar *to;
 
 		if (UNEXPECTED(ps_fetch_is_packet_over_read_with_variable_length(pack_len, row, p, length))) {
@@ -401,7 +401,7 @@ void ps_fetch_datetime(zval *zv, const MYSQLND_FIELD * const field,
 	zend_uchar *p = *row;
 	DBG_ENTER("ps_fetch_datetime");
 
-	if ((length = php_mysqlnd_net_field_length(row))) {
+	if ((length = php_mysqlnd_net_field_length(row, pack_len))) {
 		zend_uchar *to;
 
 		if (UNEXPECTED(ps_fetch_is_packet_over_read_with_variable_length(pack_len, row, p, length))) {
@@ -465,7 +465,7 @@ void ps_fetch_string(zval *zv, const MYSQLND_FIELD * const field,
 	  to write \0 to the row buffer
 	*/
 	zend_uchar *p = *row;
-	unsigned long length = php_mysqlnd_net_field_length(row);
+	unsigned long length = php_mysqlnd_net_field_length(row, pack_len);
 	DBG_ENTER("ps_fetch_string");
 	if (UNEXPECTED(ps_fetch_is_packet_over_read_with_variable_length(pack_len, row, p, length))) {
 		DBG_VOID_RETURN;
@@ -497,7 +497,7 @@ void ps_fetch_bit(zval *zv, const MYSQLND_FIELD * const field,
 				  zend_bool as_unicode TSRMLS_DC)
 {
 	zend_uchar *p = *row;
-	unsigned long length= php_mysqlnd_net_field_length(row);
+	unsigned long length= php_mysqlnd_net_field_length(row, pack_len);
 	if (UNEXPECTED(ps_fetch_is_packet_over_read_with_variable_length(pack_len, row, p, length))) {
 		return;
 	}
