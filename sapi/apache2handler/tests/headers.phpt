@@ -1,0 +1,38 @@
+--TEST--
+Apache: Request and response headers
+--SKIPIF--
+<?php include "skipif.inc"; ?>
+--FILE--
+<?php
+
+require_once "tester.inc";
+
+$code = <<<EOT
+<?php
+header('X-Response: response');
+header('HTTP/1.1 404 Not Found');
+\$req = apache_request_headers();
+\$res = apache_response_headers();
+echo \$req['X-Request'], ' ', \$res['X-Response'], "\n";
+EOT;
+
+$tester = new Apache2Handler\Tester('', $code);
+$tester->start();
+$tester->expectLogStartNotices();
+$tester->request('', array('X-Request' => 'request'))
+    ->expectStatus(404)
+    ->expectHeader('X-Response', 'response')
+    ->expectBody('request response');
+$tester->terminate();
+$tester->expectLogTerminatingNotices();
+$tester->close();
+
+?>
+Done
+--EXPECT--
+Done
+--CLEAN--
+<?php
+require_once "tester.inc";
+Apache2Handler\Tester::clean();
+?>
