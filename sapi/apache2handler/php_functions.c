@@ -75,14 +75,15 @@ PHP_FUNCTION(virtual)
 	zval **filename;
 	request_rec *rr;
 	php_struct *ctx = SG(server_context);
-	int flush_status = 0;
+	int flush_status = 0, status;
 
 	if (ZEND_NUM_ARGS() != 1 || zend_get_parameters_ex(1, &filename) == FAILURE) {
 		WRONG_PARAM_COUNT;
 	}
 
 	convert_to_string_ex(filename);
-	if (php_apache_request_interrupted(ctx)) {
+	if (php_apache_request_interrupted(ctx) || ctx->bailout) {
+		php_apache_resume_bailout(ctx);
 		RETURN_FALSE;
 	}
 
@@ -106,8 +107,9 @@ PHP_FUNCTION(virtual)
 	if (!php_apache_request_interrupted(ctx)) {
 		flush_status = ap_rflush(rr->main);
 	}
-	if (php_apache_request_interrupted(ctx)) {
+	if (php_apache_request_interrupted(ctx) || ctx->bailout) {
 		ap_destroy_sub_req(rr);
+		php_apache_resume_bailout(ctx);
 		if (flush_status < 0) {
 			php_handle_aborted_connection();
 		}
@@ -122,12 +124,13 @@ PHP_FUNCTION(virtual)
 		php_handle_aborted_connection();
 	}
 
-	if (ap_run_sub_req(rr)) {
-		ap_destroy_sub_req(rr);
+	status = ap_run_sub_req(rr);
+	ap_destroy_sub_req(rr);
+	php_apache_resume_bailout(ctx);
+	if (status) {
 		php_error_docref(NULL TSRMLS_CC, E_WARNING, "Unable to include '%s' - request execution failed", Z_STRVAL_PP(filename));
 		RETURN_FALSE;
 	}
-	ap_destroy_sub_req(rr);
 	RETURN_TRUE;
 }
 /* }}} */
