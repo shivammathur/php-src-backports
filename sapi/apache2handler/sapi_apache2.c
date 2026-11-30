@@ -689,6 +689,9 @@ static int php_handler(request_rec *r)
 	apr_bucket *bucket;
 	apr_status_t rv;
 	request_rec * volatile parent_req = NULL;
+	zend_vm_stack vm_stack = NULL;
+	void **vm_stack_top = NULL;
+	zval **return_value_ptr_ptr;
 	zend_op_array *active_op_array;
 	zend_op **opline_ptr;
 	zend_execute_data *current_execute_data;
@@ -775,9 +778,13 @@ static int php_handler(request_rec *r)
 
 if (ctx == NULL) {
 	EG(bailout) = NULL;
+} else {
+	vm_stack = EG(argument_stack);
+	vm_stack_top = vm_stack->top;
 }
 active_op_array = EG(active_op_array);
 opline_ptr = EG(opline_ptr);
+return_value_ptr_ptr = EG(return_value_ptr_ptr);
 in_execution = EG(in_execution);
 current_execute_data = EG(current_execute_data);
 zend_try {
@@ -838,12 +845,15 @@ zend_try {
 	}
 
 } zend_catch {
-	if (parent_req && (EG(active_op_array) != active_op_array || EG(opline_ptr) != opline_ptr)) {
+	if (parent_req && (EG(argument_stack) != vm_stack || vm_stack->top != vm_stack_top)) {
 		/* The request cannot continue after a bailout in a running include. */
 		ctx->bailout = 1;
 	} else if (parent_req) {
 		/* The including script continues, so restore what the bailout has reset. */
 		EG(current_execute_data) = current_execute_data;
+		EG(active_op_array) = active_op_array;
+		EG(opline_ptr) = opline_ptr;
+		EG(return_value_ptr_ptr) = return_value_ptr_ptr;
 		EG(in_execution) = in_execution;
 	}
 } zend_end_try();
