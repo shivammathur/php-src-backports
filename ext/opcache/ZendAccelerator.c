@@ -220,11 +220,12 @@ static ZEND_INI_MH(accel_include_path_on_modify)
 					    !zend_accel_hash_is_full(&ZCSG(include_paths))) {
 						char *key;
 
-						key = zend_shared_alloc(ZCG(include_path_len) + 2);
+						key = zend_shared_alloc(ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1) + 1);
 						if (key) {
 							memcpy(key, ZCG(include_path), ZCG(include_path_len) + 1);
-							key[ZCG(include_path_len) + 1] = 'A' + ZCSG(include_paths).num_entries;
-							ZCG(include_path_key) = key + ZCG(include_path_len) + 1;
+							/* Direct values must leave the indirect tag bit clear. */
+							ZCG(include_path_key) = key + ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1);
+							*ZCG(include_path_key) = 'A' + ZCSG(include_paths).num_entries;
 							zend_accel_hash_update(&ZCSG(include_paths), key, ZCG(include_path_len) + 1, 0, ZCG(include_path_key));
 						} else {
 							zend_accel_schedule_restart_if_necessary(ACCEL_RESTART_OOM TSRMLS_CC);
@@ -967,11 +968,12 @@ char *accel_make_persistent_key_ex(zend_file_handle *file_handle, int path_lengt
 				} else if (!zend_accel_hash_is_full(&ZCSG(include_paths))) {
 					char *key;
 
-					key = zend_shared_alloc(ZCG(include_path_len) + 2);
+					key = zend_shared_alloc(ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1) + 1);
 					if (key) {
 						memcpy(key, ZCG(include_path), ZCG(include_path_len) + 1);
-						key[ZCG(include_path_len) + 1] = 'A' + ZCSG(include_paths).num_entries;
-						ZCG(include_path_key) = key + ZCG(include_path_len) + 1;
+						/* Direct values must leave the indirect tag bit clear. */
+						ZCG(include_path_key) = key + ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1);
+						*ZCG(include_path_key) = 'A' + ZCSG(include_paths).num_entries;
 						zend_accel_hash_update(&ZCSG(include_paths), key, ZCG(include_path_len) + 1, 0, ZCG(include_path_key));
 						include_path = ZCG(include_path_key);
 						include_path_len = 1;
@@ -1153,7 +1155,7 @@ static zend_persistent_script *cache_script_in_shared_memory(zend_persistent_scr
 	 * exclusive lock) */
 	bucket = zend_accel_hash_find_entry(&ZCSG(hash), new_persistent_script->full_path, new_persistent_script->full_path_len + 1);
 	if (bucket) {
-		zend_persistent_script *existing_persistent_script = (zend_persistent_script *)bucket->data;
+		zend_persistent_script *existing_persistent_script = zend_accel_hash_entry_data(bucket);
 
 		if (!existing_persistent_script->corrupted) {
 			if (!ZCG(accel_directives).revalidate_path &&
@@ -1538,7 +1540,7 @@ zend_op_array *persistent_compile_file(zend_file_handle *file_handle, int type T
 			if (file_handle->opened_path &&
 			    (bucket = zend_accel_hash_find_entry(&ZCSG(hash), file_handle->opened_path, strlen(file_handle->opened_path) + 1)) != NULL) {
 
-				persistent_script = (zend_persistent_script *)bucket->data;
+				persistent_script = zend_accel_hash_entry_data(bucket);
 				if (!ZCG(accel_directives).revalidate_path &&
 				    !persistent_script->corrupted) {
 			    	SHM_UNPROTECT();
@@ -1885,7 +1887,7 @@ static int persistent_stream_open_function(const char *filename, zend_file_handl
 				if (resolved_path &&
 				    (bucket = zend_accel_hash_find_entry(&ZCSG(hash), resolved_path, strlen(resolved_path) + 1)) != NULL) {
 
-					persistent_script = (zend_persistent_script *)bucket->data;
+					persistent_script = zend_accel_hash_entry_data(bucket);
 					if (persistent_script && !persistent_script->corrupted) {
 						handle->opened_path = resolved_path;
 						handle->type = ZEND_HANDLE_FILENAME;
@@ -2014,7 +2016,7 @@ static char* persistent_zend_resolve_path(const char *filename, int filename_len
 		    if ((IS_ABSOLUTE_PATH(filename, filename_len) ||
 		         is_stream_path(filename)) &&
 			    (bucket = zend_accel_hash_find_entry(&ZCSG(hash), (char*)filename, filename_len + 1)) != NULL) {
-				persistent_script = (zend_persistent_script *)bucket->data;
+				persistent_script = zend_accel_hash_entry_data(bucket);
 				if (persistent_script && !persistent_script->corrupted) {
 					memcpy(ZCG(key), persistent_script->full_path, persistent_script->full_path_len + 1);
 					ZCG(key_len) = persistent_script->full_path_len;
@@ -2046,7 +2048,7 @@ static char* persistent_zend_resolve_path(const char *filename, int filename_len
 		    /* Check if requested file already cached (by real path) */
 			if (resolved_path &&
 			    (bucket = zend_accel_hash_find_entry(&ZCSG(hash), resolved_path, strlen(resolved_path) + 1)) != NULL) {
-				persistent_script = (zend_persistent_script *)bucket->data;
+				persistent_script = zend_accel_hash_entry_data(bucket);
 
 				if (persistent_script && !persistent_script->corrupted) {
 					if (key && !ZCG(accel_directives).revalidate_path) {
@@ -2157,8 +2159,8 @@ static void accel_activate(void)
 				if (ZCSG(include_paths).num_entries > 1) {
 					ZCSG(include_paths).num_entries = 1;
 					ZCSG(include_paths).num_direct_entries = 1;
-					memset(ZCSG(include_paths).hash_table, 0, sizeof(zend_accel_hash_entry*) * ZCSG(include_paths).max_num_entries);
-					ZCSG(include_paths).hash_table[zend_inline_hash_func(ZCSG(include_paths).hash_entries[0].key, ZCSG(include_paths).hash_entries[0].key_length) % ZCSG(include_paths).max_num_entries] = &ZCSG(include_paths).hash_entries[0];
+					memset(ZCSG(include_paths).hash_table, 0, sizeof(*ZCSG(include_paths).hash_table) * ZCSG(include_paths).max_num_entries);
+					zend_accel_hash_store_entry(&ZCSG(include_paths).hash_table[zend_inline_hash_func(ZCSG(include_paths).hash_entries[0].key, ZCSG(include_paths).hash_entries[0].key_length) % ZCSG(include_paths).max_num_entries], &ZCSG(include_paths).hash_entries[0]);
 				}
 
 #if (ZEND_EXTENSION_API_NO > PHP_5_3_X_API_NO) && !defined(ZTS)
@@ -2661,11 +2663,12 @@ static int accel_startup(zend_extension *extension)
 				char *key;
 
 				zend_shared_alloc_lock(TSRMLS_C);
-				key = zend_shared_alloc(ZCG(include_path_len) + 2);
+				key = zend_shared_alloc(ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1) + 1);
 				if (key) {
 					memcpy(key, ZCG(include_path), ZCG(include_path_len) + 1);
-					key[ZCG(include_path_len) + 1] = 'A' + ZCSG(include_paths).num_entries;
-					ZCG(include_path_key) = key + ZCG(include_path_len) + 1;
+					/* Direct values must leave the indirect tag bit clear. */
+					ZCG(include_path_key) = key + ZEND_MM_ALIGNED_SIZE(ZCG(include_path_len) + 1);
+					*ZCG(include_path_key) = 'A' + ZCSG(include_paths).num_entries;
 					zend_accel_hash_update(&ZCSG(include_paths), key, ZCG(include_path_len) + 1, 0, ZCG(include_path_key));
 				} else {
 					zend_accel_schedule_restart_if_necessary(ACCEL_RESTART_OOM TSRMLS_CC);
