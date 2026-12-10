@@ -366,6 +366,11 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s TSRMLS_DC)
 				if (stmt->execute_cmd_buffer.buffer) {
 					mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
 				}
+				if (stmt->error_info->error_list) {
+					zend_llist_clean(stmt->error_info->error_list);
+					mnd_pefree(stmt->error_info->error_list, s->persistent);
+					stmt->error_info->error_list = NULL;
+				}
 				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
 				stmt->state = MYSQLND_STMT_INITTED;
 			}
