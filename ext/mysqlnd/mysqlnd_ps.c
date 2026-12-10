@@ -355,6 +355,11 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
 				/* The memset() below resets the statement, so release what it still owns first. */
 				conn->m->free_reference(conn);
 				mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
+				if (stmt->error_info->error_list) {
+					zend_llist_clean(stmt->error_info->error_list);
+					mnd_pefree(stmt->error_info->error_list, s->persistent);
+					stmt->error_info->error_list = NULL;
+				}
 				/* XXX: This will crash, because we will null also the methods.
 					But seems it happens in extreme cases or doesn't. Should be fixed by exporting a function
 					(from mysqlnd_driver.c?) to do the reset.
