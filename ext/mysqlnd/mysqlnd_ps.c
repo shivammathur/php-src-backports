@@ -364,6 +364,11 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
 				/* The memset() below resets the statement, so release what it still owns first. */
 				stmt->conn->m->free_reference(stmt->conn);
 				mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
+				if (stmt->error_info->error_list) {
+					zend_llist_clean(stmt->error_info->error_list);
+					mnd_pefree(stmt->error_info->error_list, s->persistent);
+					stmt->error_info->error_list = NULL;
+				}
 				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
 				stmt->state = MYSQLND_STMT_INITTED;
 			}
