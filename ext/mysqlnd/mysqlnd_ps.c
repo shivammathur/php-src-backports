@@ -347,6 +347,10 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
 		if (FAIL == (ret = PACKET_READ(fields_eof))) {
 			if (stmt->result) {
 				stmt->result->m.free_result_contents(stmt->result);
+				if (stmt->result->conn) {
+					stmt->result->conn->m->free_reference(stmt->result->conn);
+					stmt->result->conn = NULL;
+				}
 				mnd_pefree(stmt->result, stmt->result->persistent);
 				/* The memset() below resets the statement, so release what it still owns first. */
 				conn->m->free_reference(conn);
