@@ -357,6 +357,9 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
 			if (stmt->result) {
 				stmt->result->m.free_result_contents(stmt->result);
 				mnd_pefree(stmt->result, stmt->result->persistent);
+				/* The memset() below resets the statement, so release what it still owns first. */
+				stmt->conn->m->free_reference(stmt->conn);
+				mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
 				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
 				stmt->state = MYSQLND_STMT_INITTED;
 			}
