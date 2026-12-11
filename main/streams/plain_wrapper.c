@@ -189,7 +189,7 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char 
 	char *opened_path = NULL;
 	int fd;
 
-	fd = php_open_temporary_fd(dir, pfx, &opened_path TSRMLS_CC);
+	fd = php_open_temporary_fd_flags(dir, pfx, &opened_path, PHP_TMP_FILE_TRACK TSRMLS_CC);
 	if (fd != -1)	{
 		php_stream *stream;
 
@@ -442,6 +442,7 @@ static int php_stdiop_close(php_stream *stream, int close_handle TSRMLS_DC)
 		}
 		if (data->temp_file_name) {
 			unlink(data->temp_file_name);
+			php_untrack_temporary_file(data->temp_file_name);
 			/* temporary streams are never persistent */
 			efree(data->temp_file_name);
 			data->temp_file_name = NULL;
