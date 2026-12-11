@@ -1768,6 +1768,10 @@ ZEND_API void zend_mm_safe_error_ex(const char *format, ...)
 #ifdef PHP_WIN32
 	fflush(stderr);
 #endif
+	if (zend_on_hard_exit) {
+		zend_on_hard_exit();
+	}
+
 	_exit(1);
 }
 

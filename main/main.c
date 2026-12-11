@@ -1594,6 +1594,11 @@ int php_request_startup(TSRMLS_D)
 		PG(modules_activated)=1;
 	} zend_catch {
 		retval = FAILURE;
+		/* cgi, fpm and litespeed skip php_request_shutdown() when startup fails */
+		if (SG(rfc1867_uploaded_files)) {
+			destroy_uploaded_files_hash(TSRMLS_C);
+			SG(rfc1867_uploaded_files) = NULL;
+		}
 	} zend_end_try();
 
 	SG(sapi_started) = 1;
@@ -2058,6 +2063,7 @@ int php_module_startup(sapi_module_struct *sf, zend_module_entry *additional_mod
 	zuf.getenv_function = sapi_getenv;
 	zuf.resolve_path_function = php_resolve_path_for_zend;
 	zend_startup(&zuf, NULL TSRMLS_CC);
+	php_startup_tracked_temporary_files();
 
 #ifdef ZTS
 	executor_globals = ts_resource(executor_globals_id);
@@ -2390,6 +2396,8 @@ void php_module_shutdown(TSRMLS_D)
 
 	/* Destroys filter & transport registries too */
 	php_shutdown_stream_wrappers(module_number TSRMLS_CC);
+
+	php_shutdown_tracked_temporary_files();
 
 	UNREGISTER_INI_ENTRIES();
 
