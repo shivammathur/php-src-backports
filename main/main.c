@@ -1320,6 +1320,10 @@ int php_request_startup(TSRMLS_D)
 		PG(modules_activated)=1;
 	} zend_catch {
 		retval = FAILURE;
+		/* Some SAPIs skip php_request_shutdown() when startup fails. */
+		if (SG(rfc1867_uploaded_files)) {
+			destroy_uploaded_files_hash(TSRMLS_C);
+		}
 	} zend_end_try();
 
 	SG(sapi_started) = 1;
