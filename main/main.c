@@ -1471,6 +1471,11 @@ int php_request_startup(TSRMLS_D)
 		PG(modules_activated)=1;
 	} zend_catch {
 		retval = FAILURE;
+		/* cgi, fpm and litespeed skip php_request_shutdown() when startup fails */
+		if (SG(rfc1867_uploaded_files)) {
+			destroy_uploaded_files_hash(TSRMLS_C);
+			SG(rfc1867_uploaded_files) = NULL;
+		}
 	} zend_end_try();
 
 	SG(sapi_started) = 1;
