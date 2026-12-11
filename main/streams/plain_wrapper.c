@@ -204,7 +204,7 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char 
 PHPAPI php_stream *_php_stream_fopen_tmpfile(int dummy STREAMS_DC TSRMLS_DC)
 {
 	char *opened_path = NULL;
-	int fd = php_open_temporary_fd(NULL, "php", &opened_path TSRMLS_CC);
+	int fd = php_open_temporary_fd_tracked(NULL, "php", &opened_path, 0 TSRMLS_CC);
 
 	if (fd != -1)	{
 		php_stream *stream = php_stream_fopen_from_fd_int_rel(fd, "r+b", NULL);
@@ -219,6 +219,9 @@ PHPAPI php_stream *_php_stream_fopen_tmpfile(int dummy STREAMS_DC TSRMLS_DC)
 			return stream;
 		}
 		close(fd);
+		unlink(opened_path);
+		php_untrack_temporary_file(opened_path);
+		efree(opened_path);
 
 		php_error_docref(NULL TSRMLS_CC, E_WARNING, "unable to allocate stream");
 
@@ -419,6 +422,7 @@ static int php_stdiop_close(php_stream *stream, int close_handle TSRMLS_DC)
 		}
 		if (data->temp_file_name) {
 			unlink(data->temp_file_name);
+			php_untrack_temporary_file(data->temp_file_name);
 			/* temporary streams are never persistent */
 			efree(data->temp_file_name);
 			data->temp_file_name = NULL;

@@ -27,6 +27,10 @@ PHPAPI int php_open_temporary_fd_ex(const char *dir, const char *pfx, char **ope
 PHPAPI int php_open_temporary_fd(const char *dir, const char *pfx, char **opened_path_p TSRMLS_DC);
 PHPAPI const char *php_get_temporary_directory(void);
 PHPAPI void php_shutdown_temporary_directory(void);
+int php_open_temporary_fd_tracked(const char *dir, const char *pfx, char **opened_path_p, zend_bool open_basedir_check TSRMLS_DC);
+void php_untrack_temporary_file(const char *path);
+void php_startup_tracked_temporary_files(void);
+void php_shutdown_tracked_temporary_files(void);
 END_EXTERN_C()
 
 #endif /* PHP_OPEN_TEMPORARY_FILE_H */
