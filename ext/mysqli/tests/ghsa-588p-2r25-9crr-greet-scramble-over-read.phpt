@@ -29,13 +29,9 @@ print "done!";
 [*] Connection established
 [*] Sending - Malicious Greeting [scramble past the packet]: 2048 bytes
 
-Warning: mysqli::__construct(): Premature end of data (mysqlnd_wireprotocol.c:%d) in %s on line %d
+Warning: mysqli::%s(): Premature end of data (mysqlnd_wireprotocol.c:%d) in %s on line %d
 
-Warning: mysqli::__construct(): GREET packet shorter than expected in %s on line %d
+Warning: mysqli::%s(): GREET packet shorter than expected in %s on line %d
 
-Warning: mysqli::__construct(): Error while reading greeting packet. PID=%d in %s on line %d
-
-Warning: mysqli::__construct(): [2002]  (trying to connect via (null)) in %s
-
-Warning: mysqli::__construct(): (HY000/2002):  in %s
-done!
+Warning: mysqli::%s(): Error while reading greeting packet. PID=%d in %s on line %d%A
+done!%A
