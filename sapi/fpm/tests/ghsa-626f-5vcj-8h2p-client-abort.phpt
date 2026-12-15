@@ -5,91 +5,105 @@ FPM: GHSA-626f-5vcj-8h2p - uploaded files are removed when the client aborts dur
 --FILE--
 <?php
 
-require_once "tester.inc";
+include "include.inc";
 
-function record(int $type, string $content): string
+function record($type, $content)
 {
     return pack('CCnnCC', 1, $type, 1, strlen($content), 0, 0) . $content;
 }
 
-function params(array $params): string
+function encode_length($length)
+{
+    return $length < 128 ? chr($length) : pack('N', $length | 0x80000000);
+}
+
+function params(array $params)
 {
     $encoded = '';
-    $encodeLength = static function (int $length): string {
-        return $length < 128
-        ? chr($length)
-        : pack('N', $length | 0x80000000);
-    };
     foreach ($params as $name => $value) {
-        $encoded .= $encodeLength(strlen($name)) . $encodeLength(strlen($value)) . $name . $value;
+        $encoded .= encode_length(strlen($name)) . encode_length(strlen($value)) . $name . $value;
     }
     return $encoded;
 }
 
+$logfile = dirname(__FILE__).'/php-fpm.log.tmp';
+$port = 9000+PHP_INT_SIZE;
 $uploadDir = sys_get_temp_dir() . '/fpm-ghsa-626f-5vcj-8h2p';
 @mkdir($uploadDir);
 
-$cfg = <<<CFG
+$cfg = <<<EOT
 [global]
-error_log = {{FILE:LOG}}
+error_log = $logfile
 [unconfined]
-listen = {{ADDR}}
+listen = 127.0.0.1:$port
 pm = static
 pm.max_children = 1
 php_admin_value[upload_tmp_dir] = $uploadDir
 php_admin_flag[display_errors] = Off
 php_admin_flag[log_errors] = On
-CFG;
+EOT;
 
-$tester = new FPM\Tester($cfg, '<?php echo "script ran\n";');
-$script = $tester->makeSourceFile();
-$tester->start();
-$tester->expectLogStartNotices();
+$script = dirname(__FILE__) . '/ghsa-626f-5vcj-8h2p-client-abort.src.php';
+file_put_contents($script, '<?php echo "script ran\n";');
 
-/* Each field nested too deep logs a warning to the FastCGI stderr stream while
- * the body is parsed, and writing it to the closed connection aborts startup */
-$body = "--B\r\nContent-Disposition: form-data; name=\"f\"; filename=\"f.txt\"\r\n\r\nx\r\n";
-$field = "--B\r\nContent-Disposition: form-data; name=\"a" . str_repeat('[]', 65) . "\"\r\n\r\n1\r\n";
-$body .= str_repeat($field, 1000) . "--B--\r\n";
+$fpm = run_fpm($cfg, $tail);
+if (is_resource($fpm)) {
+    fpm_display_log($tail, 2);
 
-$request = record(1, pack('nCxxxxx', 1, 0)) . record(4, params([
-    'GATEWAY_INTERFACE' => 'FastCGI/1.0',
-    'REQUEST_METHOD' => 'POST',
-    'SCRIPT_FILENAME' => $script,
-    'SERVER_PROTOCOL' => 'HTTP/1.1',
-    'CONTENT_TYPE' => 'multipart/form-data; boundary=B',
-    'CONTENT_LENGTH' => (string) strlen($body),
-])) . record(4, '');
-foreach (str_split($body, 65535) as $chunk) {
-    $request .= record(5, $chunk);
+    /* Each field nested too deep logs a warning to the FastCGI stderr stream while
+     * the body is parsed, and writing it to the closed connection aborts startup */
+    $body = "--B\r\nContent-Disposition: form-data; name=\"f\"; filename=\"f.txt\"\r\n\r\nx\r\n";
+    $field = "--B\r\nContent-Disposition: form-data; name=\"a" . str_repeat('[]', 65) . "\"\r\n\r\n1\r\n";
+    $body .= str_repeat($field, 1000) . "--B--\r\n";
+
+    $request = record(1, pack('nCxxxxx', 1, 0)) . record(4, params(array(
+        'GATEWAY_INTERFACE' => 'FastCGI/1.0',
+        'REQUEST_METHOD' => 'POST',
+        'SCRIPT_FILENAME' => $script,
+        'SERVER_PROTOCOL' => 'HTTP/1.1',
+        'CONTENT_TYPE' => 'multipart/form-data; boundary=B',
+        'CONTENT_LENGTH' => (string) strlen($body),
+    ))) . record(4, '');
+    foreach (str_split($body, 65535) as $chunk) {
+        $request .= record(5, $chunk);
+    }
+    $request .= record(5, '');
+
+    $socket = fsockopen('127.0.0.1', $port);
+    fwrite($socket, $request);
+    fclose($socket);
+
+    /* Wait until the child exits */
+    $exited = false;
+    while (!$exited) {
+        $read = array($tail);
+        $write = $except = null;
+        if (!stream_select($read, $write, $except, 10) || ($line = fgets($tail)) === false) {
+            break;
+        }
+        $exited = preg_match('/child \d+ exited with code \d+/', $line) === 1;
+    }
+    if (!$exited) {
+        echo "The child did not exit\n";
+    }
+    var_dump(glob($uploadDir . '/*'));
+
+    proc_terminate($fpm);
+    stream_get_contents($tail);
+    fclose($tail);
+    proc_close($fpm);
 }
-$request .= record(5, '');
 
-list($host, $port) = explode(':', $tester->getAddr());
-$socket = fsockopen($host, (int) $port);
-fwrite($socket, $request);
-fclose($socket);
-
-/* Wait until the child exits */
-$exited = false;
-while (!$exited && ($lines = $tester->getLogLines(1, true))) {
-    $exited = preg_match('/child \d+ exited with code \d+/', $lines[0]) === 1;
-}
-if (!$exited) {
-    echo "The child did not exit\n";
-}
-var_dump(glob($uploadDir . '/*'));
-
-$tester->terminate();
-$tester->close();
 ?>
---EXPECT--
+--EXPECTF--
+[%d-%s-%d %d:%d:%d] NOTICE: fpm is running, pid %d
+[%d-%s-%d %d:%d:%d] NOTICE: ready to handle connections
 array(0) {
 }
 --CLEAN--
 <?php
-require_once "tester.inc";
-FPM\Tester::clean();
+@unlink(dirname(__FILE__).'/php-fpm.log.tmp');
+@unlink(dirname(__FILE__).'/ghsa-626f-5vcj-8h2p-client-abort.src.php');
 $uploadDir = sys_get_temp_dir() . '/fpm-ghsa-626f-5vcj-8h2p';
 foreach (glob($uploadDir . '/*') as $file) {
     unlink($file);
