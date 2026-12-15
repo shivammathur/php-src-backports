@@ -24,7 +24,7 @@ $tester = new Apache2Handler\Tester($cfg, $code);
 $tester->start();
 $tester->expectLogStartNotices();
 $tester->request('fatal=1')->expectStatus(500)->expectEmptyBody();
-$tester->expectLogPattern('/PHP Fatal error:  Uncaught Exception: test/');
+$tester->expectLogPattern("/PHP Fatal error:  Uncaught exception 'Exception' with message 'test'/");
 $tester->request()->expectStatus(200)->expectBody('Test');
 $tester->terminate();
 $tester->expectLogTerminatingNotices();

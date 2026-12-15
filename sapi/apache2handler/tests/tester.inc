@@ -184,11 +184,11 @@ class Tester
     static private function getBuildDir()
     {
         $phpPath = getenv('TEST_PHP_EXECUTABLE');
-        if ($phpPath && is_file(dirname($phpPath, 3) . '/Makefile')) {
-            return dirname($phpPath, 3);
+        if ($phpPath && is_file(dirname(dirname(dirname($phpPath))) . '/Makefile')) {
+            return dirname(dirname(dirname($phpPath)));
         }
 
-        return dirname(__DIR__, 3);
+        return dirname(dirname(dirname(__DIR__)));
     }
 
     /**
@@ -203,7 +203,7 @@ class Tester
             return is_file($modulePath) ? $modulePath : false;
         }
 
-        foreach (['/libs/libphp.so', '/.libs/libphp.so'] as $relativePath) {
+        foreach (['/libs/libphp5.so', '/.libs/libphp5.so'] as $relativePath) {
             $modulePath = self::getBuildDir() . $relativePath;
             if (is_file($modulePath)) {
                 return $modulePath;
@@ -690,7 +690,7 @@ class Tester
         foreach (array_merge(['mpm_' . $mpm], self::REQUIRED_MODULES) as $name) {
             $config[] = $this->getLoadModule($name);
         }
-        $config[] = 'LoadModule php_module "' . self::findModule() . '"';
+        $config[] = 'LoadModule php5_module "' . self::findModule() . '"';
         $config[] = 'PHPINIDir "' . $this->getFile(self::FILE_EXT_INI) . '"';
         $config[] = 'StartServers 1';
         if ($mpm === 'prefork') {
