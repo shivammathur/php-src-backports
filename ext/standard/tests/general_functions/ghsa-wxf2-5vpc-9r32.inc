@@ -1,6 +1,6 @@
 <?php
 /* Inputs that hide shell syntax in valid GBK characters */
-function ghsa_wxf2_inputs(): array
+function ghsa_wxf2_inputs()
 {
     return [
         "a\x81|printf INJECTED",

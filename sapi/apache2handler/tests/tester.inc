@@ -143,7 +143,7 @@ class Tester
      *
      * @param string $dirPath
      */
-    static private function removeDir(string $dirPath)
+    static private function removeDir($dirPath)
     {
         foreach (scandir($dirPath) as $name) {
             if ($name === '.' || $name === '..') {
@@ -164,7 +164,7 @@ class Tester
      *
      * @return string
      */
-    static private function getCallerFileName(int $backTraceIndex = 1): string
+    static private function getCallerFileName($backTraceIndex = 1)
     {
         $backtrace = debug_backtrace();
         if (isset($backtrace[$backTraceIndex]['file'])) {
@@ -181,7 +181,7 @@ class Tester
      *
      * @return string
      */
-    static private function getBuildDir(): string
+    static private function getBuildDir()
     {
         $phpPath = getenv('TEST_PHP_EXECUTABLE');
         if ($phpPath && is_file(dirname($phpPath, 3) . '/Makefile')) {
@@ -220,7 +220,7 @@ class Tester
      *
      * @return string|null
      */
-    static private function queryApxs(string $name)
+    static private function queryApxs($name)
     {
         static $apxs = null;
 
@@ -298,7 +298,7 @@ class Tester
      *
      * @return array
      */
-    static private function getStaticModules(): array
+    static private function getStaticModules()
     {
         static $modules = null;
 
@@ -322,7 +322,7 @@ class Tester
      *
      * @return string|null
      */
-    static private function getSharedModule(string $name)
+    static private function getSharedModule($name)
     {
         $path = self::findModuleDir() . '/mod_' . $name . '.so';
 
@@ -336,7 +336,7 @@ class Tester
      *
      * @return bool
      */
-    static private function hasModule(string $name): bool
+    static private function hasModule($name)
     {
         return in_array($name, self::getStaticModules()) || self::getSharedModule($name) !== null;
     }
@@ -434,7 +434,7 @@ class Tester
      *
      * @param string ...$names
      */
-    static public function skipIfModuleNotAvailable(string ...$names)
+    static public function skipIfModuleNotAvailable(...$names)
     {
         foreach ($names as $name) {
             if ( ! self::hasModule($name)) {
@@ -452,10 +452,10 @@ class Tester
      * @param bool|null    $debug
      */
     public function __construct(
-        string $configTemplate = '',
+        $configTemplate = '',
         $code = '',
-        string $fileName = null,
-        bool $debug = null
+        $fileName = null,
+        $debug = null
     ) {
         $this->configTemplate = $configTemplate;
         $this->code           = $code;
@@ -502,7 +502,7 @@ class Tester
         if (self::getPreload()) {
             $envVars['LD_PRELOAD'] = self::getPreload();
             // The server does not free everything on exit
-            $envVars['ASAN_OPTIONS'] = ltrim(($envVars['ASAN_OPTIONS'] ?? '') . ':detect_leaks=0', ':');
+            $envVars['ASAN_OPTIONS'] = ltrim(((isset($envVars['ASAN_OPTIONS']) ? $envVars['ASAN_OPTIONS'] : '')) . ':detect_leaks=0', ':');
         }
 
         $this->masterProcess = proc_open('exec ' . implode(' ', array_map('escapeshellarg', $cmd)), $desc, $pipes, null, $envVars);
@@ -534,25 +534,25 @@ class Tester
      * @return Response
      */
     public function request(
-        string $query = '',
+        $query = '',
         array $headers = [],
-        string $uri = null,
-        string $method = null,
-        string $body = null,
-        int $readTimeout = 30
-    ): Response {
+        $uri = null,
+        $method = null,
+        $body = null,
+        $readTimeout = 30
+    ) {
         if ($this->hasError()) {
             return $this->createResponse(null, true);
         }
 
-        $method = $method ?? (is_null($body) ? 'GET' : 'POST');
-        $uri    = $uri ?? '/' . self::DEFAULT_SCRIPT;
+        $method = (isset($method) ? $method : (is_null($body) ? 'GET' : 'POST'));
+        $uri    = (isset($uri) ? $uri : '/' . self::DEFAULT_SCRIPT);
         if ($query !== '') {
             $uri .= '?' . $query;
         }
         $headers = array_merge(['Host' => 'localhost', 'Connection' => 'close'], $headers);
         if ( ! is_null($body) && ! isset($headers['Transfer-Encoding'])) {
-            $headers['Content-Length'] = $headers['Content-Length'] ?? strlen($body);
+            $headers['Content-Length'] = (isset($headers['Content-Length']) ? $headers['Content-Length'] : strlen($body));
         }
 
         $data = "$method $uri HTTP/1.1\r\n";
@@ -563,7 +563,7 @@ class Tester
 
         $responses = $this->rawRequest($data, null, $readTimeout, $method === 'HEAD');
 
-        return $responses[0] ?? $this->createResponse();
+        return (isset($responses[0]) ? $responses[0] : $this->createResponse());
     }
 
     /**
@@ -577,11 +577,11 @@ class Tester
      * @return Response[]
      */
     public function rawRequest(
-        string $data,
-        int $expectedCount = null,
-        int $readTimeout = 30,
-        bool $noBody = false
-    ): array {
+        $data,
+        $expectedCount = null,
+        $readTimeout = 30,
+        $noBody = false
+    ) {
         if ($this->hasError()) {
             return [];
         }
@@ -659,7 +659,7 @@ class Tester
      *
      * @return string
      */
-    private function createIni(array $iniEntries): string
+    private function createIni(array $iniEntries)
     {
         $content = '';
         foreach ($iniEntries + ['html_errors' => '0'] as $iniEntryName => $iniEntryValue) {
@@ -674,7 +674,7 @@ class Tester
      *
      * @return string
      */
-    private function createConfig(): string
+    private function createConfig()
     {
         $mpm    = self::getMpm();
         $config = [
@@ -722,7 +722,7 @@ class Tester
      *
      * @return string
      */
-    private function processTemplate(string $template)
+    private function processTemplate($template)
     {
         $vars = [
             'DOCROOT' => ['getDocRoot'],
@@ -758,7 +758,7 @@ class Tester
      *
      * @return string
      */
-    private function getLoadModule(string $name): string
+    private function getLoadModule($name)
     {
         if (in_array(str_replace('mpm_', '', $name), self::getStaticModules())) {
             return '';
@@ -776,7 +776,7 @@ class Tester
     /**
      * @return string
      */
-    public function getAddr(): string
+    public function getAddr()
     {
         return '127.0.0.1:' . $this->getPort();
     }
@@ -786,7 +786,7 @@ class Tester
      *
      * @return int
      */
-    public function getPort(): int
+    public function getPort()
     {
         if ($this->port === null) {
             $server     = stream_socket_server('tcp://127.0.0.1:0');
@@ -804,7 +804,7 @@ class Tester
      *
      * @return string
      */
-    private function getFile(string $extension): string
+    private function getFile($extension)
     {
         return $this->fileName . $extension;
     }
@@ -817,7 +817,7 @@ class Tester
      *
      * @return string
      */
-    private function makeFile(string $extension, string $content = ''): string
+    private function makeFile($extension, $content = '')
     {
         $filePath = $this->getFile($extension);
         file_put_contents($filePath, $content);
@@ -834,7 +834,7 @@ class Tester
      *
      * @return string
      */
-    public function makeDir(string $extension): string
+    public function makeDir($extension)
     {
         $dirPath = $this->getFile($extension);
         if ( ! is_dir($dirPath)) {
@@ -849,7 +849,7 @@ class Tester
      *
      * @return string
      */
-    public function getDocRoot(): string
+    public function getDocRoot()
     {
         return $this->makeDir(self::DIR_EXT_DOCROOT);
     }
@@ -877,10 +877,10 @@ class Tester
      * @return Response
      */
     private function createResponse(
-        string $data = null,
-        bool $expectInvalid = false,
-        bool $noBody = false
-    ): Response {
+        $data = null,
+        $expectInvalid = false,
+        $noBody = false
+    ) {
         return new Response($this, $data, $expectInvalid, $noBody);
     }
 
@@ -891,7 +891,7 @@ class Tester
      *
      * @return string[]
      */
-    private function getLogLines(bool $all = false): array
+    private function getLogLines($all = false)
     {
         $logFile = $this->getFile(self::FILE_EXT_LOG_ERR);
         if ($all) {
@@ -929,7 +929,7 @@ class Tester
      *
      * @return false
      */
-    public function error(string $msg): bool
+    public function error($msg)
     {
         $this->error = 'ERROR: ' . $msg . "\n";
 
@@ -956,7 +956,7 @@ class Tester
      *
      * @return bool
      */
-    public function expectLogPattern(string $pattern, int $timeoutSeconds = 10): bool
+    public function expectLogPattern($pattern, $timeoutSeconds = 10)
     {
         if ($this->hasError()) {
             return false;
@@ -985,7 +985,7 @@ class Tester
      *
      * @return bool
      */
-    public function expectLogStartNotices(): bool
+    public function expectLogStartNotices()
     {
         return $this->expectLogPattern('/resuming normal operations/', 60);
     }
@@ -995,7 +995,7 @@ class Tester
      *
      * @return bool
      */
-    public function expectLogTerminatingNotices(): bool
+    public function expectLogTerminatingNotices()
     {
         return $this->expectLogPattern('/caught SIGTERM, shutting down/', 60);
     }
@@ -1008,9 +1008,9 @@ class Tester
      * @param bool              $isCommand Whether message is a command array.
      */
     private function trace(
-        string $title,
+        $title,
         $message = null,
-        bool $isCommand = false
+        $isCommand = false
     ) {
         if ($this->debug) {
             echo "\n";

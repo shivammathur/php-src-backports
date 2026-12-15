@@ -55,7 +55,7 @@ class Response
      * @param bool        $expectInvalid
      * @param bool        $noBody Whether the response has no body.
      */
-    public function __construct(Tester $tester, string $data = null, bool $expectInvalid = false, bool $noBody = false)
+    public function __construct(Tester $tester, $data = null, $expectInvalid = false, $noBody = false)
     {
         $this->tester        = $tester;
         $this->rawData       = $data;
@@ -71,7 +71,7 @@ class Response
      *
      * @return Response
      */
-    public function expectStatus(int $status): Response
+    public function expectStatus($status)
     {
         if ($this->checkIfValid() && $status !== $this->status) {
             $this->error("Status is expected to be $status but the actual value is $this->status");
@@ -85,7 +85,7 @@ class Response
      *
      * @return Response
      */
-    public function expectBody($body): Response
+    public function expectBody($body)
     {
         if ($multiLine = is_array($body)) {
             $body = implode("\n", $body);
@@ -114,7 +114,7 @@ class Response
      *
      * @return Response
      */
-    public function expectBodyPattern(string $pattern): Response
+    public function expectBodyPattern($pattern)
     {
         if ($this->checkIfValid() && ! preg_match($pattern, $this->body)) {
             $this->error("The expected body pattern $pattern does not match actual body '$this->body'");
@@ -128,7 +128,7 @@ class Response
      *
      * @return Response
      */
-    public function expectEmptyBody(): Response
+    public function expectEmptyBody()
     {
         return $this->expectBody('');
     }
@@ -141,7 +141,7 @@ class Response
      *
      * @return Response
      */
-    public function expectHeader(string $name, string $value): Response
+    public function expectHeader($name, $value)
     {
         if ($this->checkIfValid()) {
             $header = $this->getHeader($name);
@@ -162,7 +162,7 @@ class Response
      *
      * @return Response
      */
-    public function expectNoHeader(string $name): Response
+    public function expectNoHeader($name)
     {
         if ($this->checkIfValid() && $this->getHeader($name) !== null) {
             $this->error("The header $name is present with value '{$this->getHeader($name)}'");
@@ -188,9 +188,9 @@ class Response
      *
      * @return string|null
      */
-    public function getHeader(string $name)
+    public function getHeader($name)
     {
-        return $this->headers[strtolower($name)] ?? null;
+        return (isset($this->headers[strtolower($name)]) ? $this->headers[strtolower($name)] : null);
     }
 
     /**
@@ -224,7 +224,7 @@ class Response
      *
      * @return string
      */
-    public function getRemainingData(): string
+    public function getRemainingData()
     {
         return $this->remainingData;
     }
@@ -247,7 +247,7 @@ class Response
      *
      * @return bool
      */
-    private function error(string $message): bool
+    private function error($message)
     {
         return $this->tester->error($message);
     }
@@ -257,7 +257,7 @@ class Response
      *
      * @return bool
      */
-    private function checkIfValid(): bool
+    private function checkIfValid()
     {
         if ($this->valid) {
             return true;
@@ -276,7 +276,7 @@ class Response
      *
      * @param bool $noBody
      */
-    private function processData(bool $noBody)
+    private function processData($noBody)
     {
         if (is_null($this->rawData) || strpos($this->rawData, self::HEADER_SEPARATOR) === false) {
             return;
@@ -301,7 +301,7 @@ class Response
         $this->valid = true;
         if ($noBody || $this->status < 200 || $this->status === 204 || $this->status === 304) {
             $this->remainingData = $data;
-        } elseif (stripos($this->getHeader('Transfer-Encoding') ?? '', 'chunked') !== false) {
+        } elseif (stripos((($__v = $this->getHeader('Transfer-Encoding')) !== null ? $__v : ''), 'chunked') !== false) {
             while (preg_match('/^([0-9a-fA-F]+)[^\r]*\r\n/', $data, $matches)) {
                 $chunkLength = hexdec($matches[1]);
                 $chunkData   = substr($data, strlen($matches[0]), $chunkLength);

@@ -1356,7 +1356,7 @@ function my_mysqli_test_stmt_response_field_len_premature(my_mysqli_fake_server_
 }
 
 /* A packet with a header for the payload. Used for packets that are too big to log. */
-function my_mysqli_raw_packet(string $payload, int $packet_number): string
+function my_mysqli_raw_packet($payload, $packet_number)
 {
     return substr(pack('V', strlen($payload)), 0, 3) . chr($packet_number) . $payload;
 }

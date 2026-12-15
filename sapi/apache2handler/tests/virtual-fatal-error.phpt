@@ -27,7 +27,7 @@ register_shutdown_function(function () {
     echo "shutdown\n";
 });
 echo "before\n";
-virtual('/' . (\$_GET['include'] ?? 'fatal') . '.php');
+virtual('/' . (isset(\$_GET['include']) ? \$_GET['include'] : 'fatal') . '.php');
 deep(20000, false);
 echo "after\n";
 EOT
