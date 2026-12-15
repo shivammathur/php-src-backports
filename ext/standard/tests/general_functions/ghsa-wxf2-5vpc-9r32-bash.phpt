@@ -14,7 +14,7 @@ require __DIR__ . '/ghsa-wxf2-5vpc-9r32.inc';
 
 $locale = setlocale(LC_CTYPE, 'zh_CN.GBK', 'zh_CN.gbk');
 /* bash decodes the command in the locale set by LC_ALL */
-ghsa_wxf2_run(function (string $cmd) use ($locale): string {
+ghsa_wxf2_run(function ($cmd) use ($locale) {
     $proc = proc_open('exec /bin/bash -c "$GHSA_CMD"', [1 => ['pipe', 'w']], $pipes, null, ['LC_ALL' => $locale, 'GHSA_CMD' => $cmd]);
     $out = stream_get_contents($pipes[1]);
     fclose($pipes[1]);

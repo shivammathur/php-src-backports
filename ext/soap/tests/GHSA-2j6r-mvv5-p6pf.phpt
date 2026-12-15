@@ -8,7 +8,7 @@ if (!extension_loaded('soap')) die('skip soap extension not available');
 soap.wsdl_cache_enabled=0
 --FILE--
 <?php
-function chain(int $n, int $sequences = 1, bool $reverse = false): string
+function chain($n, $sequences = 1, $reverse = false)
 {
     $groups = [];
     for ($i = 1; $i <= $n; $i++) {
@@ -19,7 +19,7 @@ function chain(int $n, int $sequences = 1, bool $reverse = false): string
     return implode('', $reverse ? array_reverse($groups) : $groups);
 }
 
-function siblings(int $n): string
+function siblings($n)
 {
     $groups = '';
     for ($i = 1; $i <= $n; $i++) {
@@ -64,7 +64,7 @@ WSDL
     try {
         $client = new SoapClient($file);
         var_dump($client->__getTypes());
-    } catch (Throwable $e) {
+    } catch (Exception $e) {
         echo get_class($e), ": ", $e->getMessage(), "\n";
     }
 }

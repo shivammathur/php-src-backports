@@ -12,7 +12,7 @@ if (escapeshellcmd("\x81\x7f") === "\x81\x7f") die('skip libc does not validate 
 --FILE--
 <?php
 setlocale(LC_CTYPE, 'C.UTF-8', 'C.utf8');
-$escaped = escapeshellcmd("a\u{4E01}|true");
+$escaped = escapeshellcmd("a\xE4\xB8\x81|true");
 echo bin2hex($escaped), "\n";
 
 $locale = setlocale(LC_CTYPE, 'zh_CN.GBK', 'zh_CN.gbk');

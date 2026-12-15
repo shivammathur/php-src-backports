@@ -13,7 +13,7 @@ $locale = setlocale(LC_CTYPE, 'zh_CN.GB18030', 'zh_CN.gb18030');
 setlocale(LC_CTYPE, 'C.UTF-8', 'C.utf8');
 
 /* bash decodes the command in the locale set by LC_ALL */
-function run(string $cmd, string $locale): string
+function run($cmd, $locale)
 {
     $proc = proc_open('exec /bin/bash -c "$GHSA_CMD"', [1 => ['pipe', 'w']], $pipes, null, ['LC_ALL' => $locale, 'GHSA_CMD' => $cmd]);
     $out = stream_get_contents($pipes[1]);
@@ -23,19 +23,19 @@ function run(string $cmd, string $locale): string
 }
 
 /* The backslash would be the third byte of a four byte character */
-$escaped = escapeshellcmd("a\u{4E01}0&printf INJECTED");
+$escaped = escapeshellcmd("a\xE4\xB8\x810&printf INJECTED");
 echo $escaped, "\n", run("printf '[%s]' " . $escaped, $locale), "\n";
 
 /* The closing quote would be the third byte of a four byte character */
-$escaped = escapeshellarg("a\u{672C}1") . ' ' . escapeshellarg(';printf INJECTED;');
+$escaped = escapeshellarg("a\xE6\x9C\xAC1") . ' ' . escapeshellarg(';printf INJECTED;');
 echo $escaped, "\n", run("printf '[%s]' " . $escaped, $locale), "\n";
 
 /* The space would be the third byte of a four byte character */
-$escaped = escapeshellcmd("\u{529F}9 *");
+$escaped = escapeshellcmd("\xE5\x8A\x9F9 *");
 echo $escaped, "\n", run("printf '[%s]' " . $escaped, $locale), "\n";
 
 /* The opening quote would be the third byte of a four byte character */
-$escaped = escapeshellcmd("\u{672C}0'x' y");
+$escaped = escapeshellcmd("\xE6\x9C\xAC0'x' y");
 echo $escaped, "\n", run("printf '[%s]' " . $escaped, $locale), "\n";
 ?>
 --EXPECT--
