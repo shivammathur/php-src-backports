@@ -327,6 +327,46 @@ static size_t php_escape_shell_cmd_sync(char *out, size_t y, char quote)
 	}
 	return y;
 }
+#else
+/* CreateProcessA uses the active ANSI code page. */
+typedef struct {
+	UINT cp;
+	UINT max_len;
+	zend_bool validate;
+} php_escape_shell_win32_decoder;
+
+static void php_escape_shell_win32_decoder_init(php_escape_shell_win32_decoder *dec)
+{
+	CPINFO info;
+	dec->cp = GetACP();
+	dec->max_len = GetCPInfo(dec->cp, &info) ? info.MaxCharSize : 0;
+	/* Stateful code pages do not support per-character validation. */
+	dec->validate = dec->max_len > 0
+		&& MultiByteToWideChar(dec->cp, MB_ERR_INVALID_CHARS, "a", 1, NULL, 0) > 0;
+}
+
+/* Length of the character at s as the decoder sees it, or -1 if s does not
+ * start a valid character. */
+static int php_escape_shell_win32_mblen(const php_escape_shell_win32_decoder *dec, const char *s, size_t rem)
+{
+	size_t n;
+	if ((unsigned char) *s < 0x80) {
+		return 1;
+	}
+	if (!dec->validate) {
+		/* Fail closed when the code page cannot be validated. */
+		return -1;
+	}
+	if (dec->max_len == 1) {
+		return 1;
+	}
+	for (n = 1; n <= dec->max_len && n <= rem; n++) {
+		if (MultiByteToWideChar(dec->cp, MB_ERR_INVALID_CHARS, s, (int) n, NULL, 0) > 0) {
+			return (int) n;
+		}
+	}
+	return -1;
+}
 #endif
 
 /* {{{ php_escape_shell_cmd
@@ -340,7 +380,7 @@ static size_t php_escape_shell_cmd_sync(char *out, size_t y, char quote)
 */
 PHPAPI char *php_escape_shell_cmd(char *str)
 {
-	register int x, y;
+	register size_t x, y;
 	size_t l = strlen(str);
 	uint64_t estimate = (4 * (uint64_t)l) + 1;
 	char *cmd;
@@ -348,6 +388,8 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 	char *p = NULL;
 	/* End of the last multibyte character in str. */
 	size_t mb_end = 0;
+#else
+	php_escape_shell_win32_decoder dec;
 #endif
 
 	TSRMLS_FETCH();
@@ -359,7 +401,9 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 	}
 
 	cmd = safe_emalloc(4, l, 1);
-#ifndef PHP_WIN32
+#ifdef PHP_WIN32
+	php_escape_shell_win32_decoder_init(&dec);
+#else
 	/* Do not continue a character left incomplete by an earlier call. */
 	php_mb_reset();
 #endif
@@ -368,7 +412,7 @@ PHPAPI char *php_escape_shell_cmd(char *str)
 #ifndef PHP_WIN32
 		int mb_len = x < mb_end ? 1 : php_mblen(str + x, (l - x));
 #else
-		int mb_len = php_mblen(str + x, (l - x));
+		int mb_len = php_escape_shell_win32_mblen(&dec, str + x, l - x);
 #endif
 
 		/* skip non-valid multibyte characters */
@@ -491,11 +535,12 @@ PHPAPI char *php_escape_shell_cmd(char *str)
  */
 PHPAPI char *php_escape_shell_arg(char *str)
 {
-	int x, y = 0;
+	size_t x, y = 0;
 	size_t l = strlen(str);
 	char *cmd;
 	uint64_t estimate = (4 * (uint64_t)l) + 3;
 #ifdef PHP_WIN32
+	php_escape_shell_win32_decoder dec;
 	/* Backslash characters at the end of the output, not bytes inside a character. */
 	size_t trailing_backslashes = 0;
 #else
@@ -514,6 +559,7 @@ PHPAPI char *php_escape_shell_arg(char *str)
 	cmd = safe_emalloc(4, l, 3); /* worst case */
 
 #ifdef PHP_WIN32
+	php_escape_shell_win32_decoder_init(&dec);
 	cmd[y++] = '"';
 #else
 	/* Do not continue a character left incomplete by an earlier call. */
@@ -525,7 +571,7 @@ PHPAPI char *php_escape_shell_arg(char *str)
 #ifndef PHP_WIN32
 		int mb_len = x < mb_end ? 1 : php_mblen(str + x, (l - x));
 #else
-		int mb_len = php_mblen(str + x, (l - x));
+		int mb_len = php_escape_shell_win32_mblen(&dec, str + x, l - x);
 #endif
 
 		/* skip non-valid multibyte characters */
