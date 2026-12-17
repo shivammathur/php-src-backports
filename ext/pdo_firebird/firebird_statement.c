@@ -286,13 +286,11 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, char **ptr, /* {{{ *
 			unsigned short chunk_size = (*len-cur_len) > USHRT_MAX ? USHRT_MAX
 				: (unsigned short)(*len-cur_len);
 	
+			seg_len = 0;
 			stat = isc_get_segment(H->isc_status, &blobh, &seg_len, chunk_size, &(*ptr)[cur_len]);
 		}
 
 		if (H->isc_status[0] == 1 && (stat != 0 && stat != isc_segstr_eof && stat != isc_segment)) {
-			/* PDO does not check the result of get_col() */
-			*ptr = NULL;
-			*len = 0;
 			H->last_app_error = "Error reading from BLOB";
 			goto fetch_blob_end;
 		}
@@ -304,6 +302,11 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, char **ptr, /* {{{ *
 	result = 1;
 
 fetch_blob_end:
+	/* PDO consumes the output parameters even if get_col() fails. */
+	if (!result) {
+		*ptr = NULL;
+		*len = 0;
+	}
 	if (isc_close_blob(H->isc_status, &blobh)) {
 		RECORD_ERROR(stmt);
 		return 0;
