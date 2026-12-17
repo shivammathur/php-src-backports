@@ -178,14 +178,27 @@ static php_stream *_php_stream_fopen_from_file_int(FILE *file, const char *mode 
 
 PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char *pfx, char **opened_path STREAMS_DC TSRMLS_DC)
 {
-	int fd = php_open_temporary_fd(dir, pfx, opened_path TSRMLS_CC);
+	char *path = NULL;
+	int fd = php_open_temporary_fd(dir, pfx, &path TSRMLS_CC);
+
+	if (opened_path) {
+		*opened_path = path;
+	}
 
 	if (fd != -1)	{
 		php_stream *stream = php_stream_fopen_from_fd_int_rel(fd, "r+b", NULL);
 		if (stream) {
+			if (!opened_path) {
+				efree(path);
+			}
 			return stream;
 		}
 		close(fd);
+		unlink(path);
+		efree(path);
+		if (opened_path) {
+			*opened_path = NULL;
+		}
 
 		php_error_docref(NULL TSRMLS_CC, E_WARNING, "unable to allocate stream");
 
@@ -212,6 +225,8 @@ PHPAPI php_stream *_php_stream_fopen_tmpfile(int dummy STREAMS_DC TSRMLS_DC)
 			return stream;
 		}
 		close(fd);
+		unlink(opened_path);
+		efree(opened_path);
 
 		php_error_docref(NULL TSRMLS_CC, E_WARNING, "unable to allocate stream");
 
