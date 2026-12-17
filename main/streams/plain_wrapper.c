@@ -230,6 +230,16 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char 
 			return stream;
 		}
 		close(fd);
+#ifdef PHP_WIN32
+		php_win32_ioutil_unlink(ZSTR_VAL(opened_path));
+#else
+		unlink(ZSTR_VAL(opened_path));
+#endif
+		php_untrack_temporary_file(opened_path);
+		zend_string_release(opened_path);
+		if (opened_path_ptr) {
+			*opened_path_ptr = NULL;
+		}
 
 		php_error_docref(NULL, E_WARNING, "Unable to allocate stream");
 
