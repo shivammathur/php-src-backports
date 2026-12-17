@@ -1,0 +1,92 @@
+From e6a9e1005f9167b742b1c4c9094de9f42641a82c Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 00:02:31 +0530
+Subject: [PATCH] Clean up temporary files when stream creation fails
+
+Unlink and untrack the file after closing its descriptor. Release the path
+and clear the caller's output. Keep the hard memory limit regression test
+for open streams and files at reused paths.
+
+diff --git a/main/streams/plain_wrapper.c b/main/streams/plain_wrapper.c
+index 19d336324e..ed01764c39 100644
+--- a/main/streams/plain_wrapper.c
++++ b/main/streams/plain_wrapper.c
+@@ -230,6 +230,16 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char
+ 			return stream;
+ 		}
+ 		close(fd);
++#ifdef PHP_WIN32
++		php_win32_ioutil_unlink(ZSTR_VAL(opened_path));
++#else
++		unlink(ZSTR_VAL(opened_path));
++#endif
++		php_untrack_temporary_file(opened_path);
++		zend_string_release(opened_path);
++		if (opened_path_ptr) {
++			*opened_path_ptr = NULL;
++		}
+ 
+ 		php_error_docref(NULL, E_WARNING, "Unable to allocate stream");
+ 
+diff --git a/tests/basic/temporary_files_memory_limit.phpt b/tests/basic/temporary_files_memory_limit.phpt
+new file mode 100644
+index 0000000000..17efbf5f51
+--- /dev/null
++++ b/tests/basic/temporary_files_memory_limit.phpt
+@@ -0,0 +1,56 @@
++--TEST--
++A hard memory limit removes open temporary files and preserves user files
++--SKIPIF--
++<?php
++if (!getenv('TEST_PHP_EXECUTABLE') || !function_exists('exec')) die('skip requires CLI and exec');
++if (getenv('USE_ZEND_ALLOC') === '0') die('skip requires Zend memory manager');
++?>
++--FILE--
++<?php
++$dir = __DIR__ . '/memory-limit-' . getmypid();
++if (!mkdir($dir, 0700)) {
++    die('Cannot create test directory');
++}
++$code = <<<'PHP'
++$dir = sys_get_temp_dir();
++$kept = tempnam($dir, "keep");
++file_put_contents($kept, "saved");
++$closed = tmpfile();
++$path = stream_get_meta_data($closed)['uri'];
++fclose($closed);
++file_put_contents($path, "reused");
++$fp = tmpfile();
++$body = fopen("php://temp/maxmemory:1", "w+");
++fwrite($body, "body");
++echo count(glob($dir . "/*")), "\n";
++fflush(STDOUT);
++str_repeat("x", 32 * 1024 * 1024);
++PHP;
++$script = $dir . '.php';
++file_put_contents($script, "<?php\n" . $code);
++putenv("TMPDIR=$dir");
++putenv("TMP=$dir");
++putenv("TEMP=$dir");
++$command = escapeshellarg(getenv('TEST_PHP_EXECUTABLE'))
++    . ' -n -d memory_limit=8M -d sys_temp_dir=' . escapeshellarg($dir)
++    . ' ' . escapeshellarg($script) . ' 2>&1';
++exec($command, $lines, $status);
++unlink($script);
++var_dump($status, $lines[0], strpos(implode("\n", $lines), 'Allowed memory size') !== false);
++$paths = glob($dir . '/*');
++$contents = array_map('file_get_contents', $paths);
++sort($contents);
++var_dump($contents);
++foreach ($paths as $path) unlink($path);
++rmdir($dir);
++?>
++--EXPECT--
++int(1)
++string(1) "4"
++bool(true)
++array(2) {
++  [0]=>
++  string(6) "reused"
++  [1]=>
++  string(5) "saved"
++}

@@ -1,0 +1,100 @@
+From 9413ac5b7c0a004abce7a8c7ed5360411c19bfc0 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 01:58:56 +0530
+Subject: [PATCH] Use full pointers as SOAP schema fixup keys on PHP 5.6
+
+Hash indexes are unsigned long on PHP 5.6, which is 32 bits on 64-bit
+Windows. Key the in-progress and depth tables by the whole pointer.
+
+diff --git a/ext/soap/php_schema.c b/ext/soap/php_schema.c
+index a1949763b3..06db473a84 100644
+--- a/ext/soap/php_schema.c
++++ b/ext/soap/php_schema.c
+@@ -2085,12 +2085,12 @@ static void schema_attribute_fixup(sdlCtx *ctx, sdlAttributePtr attr)
+ 		if (ctx->attributes != NULL) {
+ 			tmp = (sdlAttributePtr*)schema_find_by_ref(ctx->attributes, attr->ref);
+ 			if (tmp) {
+-				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp)) {
++				if (zend_hash_exists(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp))) {
+ 					soap_error1(E_ERROR, "Parsing Schema: recursive attribute 'ref' attribute '%s'", attr->ref);
+ 				}
+-				zend_hash_index_update(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp, tmp, sizeof(sdlAttributePtr), NULL);
++				zend_hash_add(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp), tmp, sizeof(*tmp), NULL);
+ 				schema_attribute_fixup(ctx, *tmp);
+-				zend_hash_index_del(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp);
++				zend_hash_del(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp));
+ 				if ((*tmp)->name != NULL && attr->name == NULL) {
+ 					attr->name = estrdup((*tmp)->name);
+ 				}
+@@ -2139,11 +2139,12 @@ static void schema_check_depth(unsigned int depth)
+ 	}
+ }
+ 
++/* Use the full pointer as a binary key, including on 64-bit Windows. */
+ static unsigned int schema_type_depth(sdlCtx *ctx, sdlTypePtr type)
+ {
+ 	unsigned int *depth;
+ 
+-	if (zend_hash_index_find(&ctx->typeDepths, (ulong)(zend_uintptr_t)type, (void **)&depth) == SUCCESS) {
++	if (zend_hash_find(&ctx->typeDepths, (char *)&type, sizeof(type), (void **)&depth) == SUCCESS) {
+ 		return *depth;
+ 	}
+ 	return 0;
+@@ -2159,10 +2160,10 @@ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashT
+ 		if (ctx->attributeGroups != NULL) {
+ 			tmp = (sdlTypePtr*)schema_find_by_ref(ctx->attributeGroups, attr->ref);
+ 			if (tmp) {
+-				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp)) {
++				if (zend_hash_exists(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp))) {
+ 					soap_error1(E_ERROR, "Parsing Schema: recursive attributeGroup 'ref' attribute '%s'", attr->ref);
+ 				}
+-				zend_hash_index_update(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp, tmp, sizeof(sdlTypePtr), NULL);
++				zend_hash_add(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp), tmp, sizeof(*tmp), NULL);
+ 				if ((*tmp)->attributes) {
+ 					zend_hash_internal_pointer_reset((*tmp)->attributes);
+ 					while (zend_hash_get_current_data((*tmp)->attributes,(void**)&tmp_attr) == SUCCESS) {
+@@ -2200,7 +2201,7 @@ static void schema_attributegroup_fixup(sdlCtx *ctx, sdlAttributePtr attr, HashT
+ 						}
+ 					}
+ 				}
+-				zend_hash_index_del(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp);
++				zend_hash_del(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp));
+ 			}
+ 		}
+ 		efree(attr->ref);
+@@ -2219,7 +2220,7 @@ static unsigned int schema_content_model_fixup(sdlCtx *ctx, sdlContentModelPtr m
+ 			sdlTypePtr *tmp;
+ 
+ 			if (ctx->sdl->groups && zend_hash_find(ctx->sdl->groups, model->u.group_ref, strlen(model->u.group_ref)+1, (void**)&tmp) == SUCCESS) {
+-				if (zend_hash_index_exists(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)*tmp)) {
++				if (zend_hash_exists(&ctx->fixupInProgress, (char *)tmp, sizeof(*tmp))) {
+ 					soap_error1(E_ERROR, "Parsing Schema: recursive group 'ref' attribute '%s'", model->u.group_ref);
+ 				}
+ 				schema_type_fixup(ctx,*tmp);
+@@ -2278,7 +2279,7 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 	sdlAttributePtr *attr;
+ 
+ 	schema_check_depth(++ctx->fixupDepth);
+-	zend_hash_index_update(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)type, &type, sizeof(sdlTypePtr), NULL);
++	zend_hash_add(&ctx->fixupInProgress, (char *)&type, sizeof(type), &type, sizeof(type), NULL);
+ 
+ 	if (type->ref != NULL) {
+ 		if (ctx->sdl->elements != NULL) {
+@@ -2315,7 +2316,7 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 	if (type->model) {
+ 		unsigned int depth = schema_content_model_fixup(ctx, type->model);
+ 
+-		zend_hash_index_update(&ctx->typeDepths, (ulong)(zend_uintptr_t)type, &depth, sizeof(depth), NULL);
++		zend_hash_update(&ctx->typeDepths, (char *)&type, sizeof(type), &depth, sizeof(depth), NULL);
+ 	}
+ 	if (type->attributes) {
+ 		zend_hash_internal_pointer_reset(type->attributes);
+@@ -2332,7 +2333,7 @@ static void schema_type_fixup(sdlCtx *ctx, sdlTypePtr type)
+ 			}
+ 		}
+ 	}
+-	zend_hash_index_del(&ctx->fixupInProgress, (ulong)(zend_uintptr_t)type);
++	zend_hash_del(&ctx->fixupInProgress, (char *)&type, sizeof(type));
+ 	ctx->fixupDepth--;
+ }
+ 

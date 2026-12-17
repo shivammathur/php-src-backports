@@ -1,0 +1,39 @@
+From bf2ecb3d37f522a39b6c55d87815681544215a83 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 00:02:35 +0530
+Subject: [PATCH] Reset Firebird BLOB segment length and failed fetch outputs
+
+Initialize the segment length on each read. Clear the output parameters
+on the common failure path because PDO can consume them after an error.
+
+diff --git a/ext/pdo_firebird/firebird_statement.c b/ext/pdo_firebird/firebird_statement.c
+index 0cfe214f5c..c276ef5f39 100644
+--- a/ext/pdo_firebird/firebird_statement.c
++++ b/ext/pdo_firebird/firebird_statement.c
+@@ -313,13 +313,11 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, char **ptr, /* {{{ *
+ 			unsigned short chunk_size = (*len-cur_len) > USHRT_MAX ? USHRT_MAX
+ 				: (unsigned short)(*len-cur_len);
+ 
++			seg_len = 0;
+ 			stat = isc_get_segment(H->isc_status, &blobh, &seg_len, chunk_size, &(*ptr)[cur_len]);
+ 		}
+ 
+ 		if (H->isc_status[0] == 1 && (stat != 0 && stat != isc_segstr_eof && stat != isc_segment)) {
+-			/* PDO does not check the result of get_col() */
+-			*ptr = NULL;
+-			*len = 0;
+ 			H->last_app_error = "Error reading from BLOB";
+ 			goto fetch_blob_end;
+ 		}
+@@ -331,6 +329,11 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, char **ptr, /* {{{ *
+ 	result = 1;
+ 
+ fetch_blob_end:
++	/* PDO consumes the output parameters even if get_col() fails. */
++	if (!result) {
++		*ptr = NULL;
++		*len = 0;
++	}
+ 	if (isc_close_blob(H->isc_status, &blobh)) {
+ 		RECORD_ERROR(stmt);
+ 		return 0;

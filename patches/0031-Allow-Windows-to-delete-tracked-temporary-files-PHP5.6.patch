@@ -1,0 +1,45 @@
+From 0e1b658b71810a2ee325a90edbed4aeb1efbf1c7 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 01:52:09 +0530
+Subject: [PATCH] Allow cleanup of open tracked files on Windows
+
+Open tracked temporary files with FILE_SHARE_DELETE so hard shutdown can
+remove them while the descriptor is still open. Keep ordinary opens intact.
+
+diff --git a/main/php_open_temporary_file.c b/main/php_open_temporary_file.c
+index fe6c3e5502..7975a894da 100644
+--- a/main/php_open_temporary_file.c
++++ b/main/php_open_temporary_file.c
+@@ -27,6 +27,7 @@
+ #include <fcntl.h>
+ 
+ #ifdef PHP_WIN32
++#include <io.h>
+ #define O_RDONLY _O_RDONLY
+ #include "win32/param.h"
+ #include "win32/winutil.h"
+@@ -157,7 +158,23 @@ static int php_do_open_temporary_file(const char *path, const char *pfx, char **
+ 			efree(new_state.cwd);
+ 			return -1;
+ 		}
+-		fd = VCWD_OPEN_MODE(opened_path, open_flags, 0600);
++		if (flags & PHP_TMP_FILE_TRACK) {
++			/* Allow hard-exit cleanup to unlink the file while it is open. */
++			HANDLE handle = CreateFileA(opened_path, GENERIC_READ | GENERIC_WRITE,
++				FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++				NULL, TRUNCATE_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
++			if (handle != INVALID_HANDLE_VALUE) {
++				fd = _open_osfhandle((intptr_t) handle, _O_RDWR | _O_BINARY);
++				if (fd == -1) {
++					CloseHandle(handle);
++				}
++			}
++			if (fd == -1) {
++				DeleteFileA(opened_path);
++			}
++		} else {
++			fd = VCWD_OPEN_MODE(opened_path, open_flags, 0600);
++		}
+ 	}
+ 
+ #elif defined(HAVE_MKSTEMP)

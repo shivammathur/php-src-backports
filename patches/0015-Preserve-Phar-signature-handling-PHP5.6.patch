@@ -1,34 +1,12 @@
-From a89f2eb490e77e0c5a4e2bbd559a078618e55a3e Mon Sep 17 00:00:00 2001
+From fed7253a01416589148a3c2deac8fede547a6190 Mon Sep 17 00:00:00 2001
 From: Shivam Mathur <shivam_jpr@hotmail.com>
 Date: Tue, 24 Nov 2026 15:10:40 +0530
-Subject: [PATCH] Preserve Phar signing results and ZTS cleanup on PHP 5.6
+Subject: [PATCH] Preserve Phar signing results on PHP 5.6
 
-Keep the strict OpenSSL callback result checks and release its temporary values. Pass the TSRM context through both tar cleanup paths.
+Keep the strict OpenSSL callback result checks and release its temporary values.
 
-diff --git a/ext/phar/tar.c b/ext/phar/tar.c
-index 77fe26313e..5f31d8bf01 100644
---- a/ext/phar/tar.c
-+++ b/ext/phar/tar.c
-@@ -317,7 +317,7 @@ int phar_parse_tarfile(php_stream* fp, char *fname, int fname_len, char *alias,
- 				pefree(entry.filename, myphar->is_persistent);
- 			}
- 			php_stream_close(fp);
--			phar_destroy_phar_data(myphar);
-+			phar_destroy_phar_data(myphar TSRMLS_CC);
- 			return FAILURE;
- 		}
- 		entry.uncompressed_filesize = entry.compressed_filesize = size;
-@@ -332,7 +332,7 @@ int phar_parse_tarfile(php_stream* fp, char *fname, int fname_len, char *alias,
- 				pefree(entry.filename, myphar->is_persistent);
- 			}
- 			php_stream_close(fp);
--			phar_destroy_phar_data(myphar);
-+			phar_destroy_phar_data(myphar TSRMLS_CC);
- 			return FAILURE;
- 		}
- 
 diff --git a/ext/phar/util.c b/ext/phar/util.c
-index 8becf20d69..dce8eabc61 100644
+index 0f713f199e..dce8eabc61 100644
 --- a/ext/phar/util.c
 +++ b/ext/phar/util.c
 @@ -1437,7 +1437,8 @@ static int phar_call_openssl_signverify(int is_sign, php_stream *fp, off_t end,
@@ -41,7 +19,7 @@ index 8becf20d69..dce8eabc61 100644
  
  	MAKE_STD_ZVAL(zdata);
  	MAKE_STD_ZVAL(openssl);
-@@ -1518,30 +1519,22 @@ static int phar_call_openssl_signverify(int is_sign, php_stream *fp, off_t end,
+@@ -1518,31 +1519,22 @@ static int phar_call_openssl_signverify(int is_sign, php_stream *fp, off_t end,
  	zval_dtor(zkey);
  	efree(zkey);
  
@@ -57,8 +35,8 @@ index 8becf20d69..dce8eabc61 100644
 -			efree(retval_ptr);
 -			return FAILURE;
 -		case IS_BOOL:
--			efree(retval_ptr);
 -			if (Z_BVAL_P(retval_ptr)) {
+-				efree(retval_ptr);
 +	/* Signing returns a boolean; verification succeeds only with integer 1. */
 +	if (retval_ptr) {
 +		if (is_sign) {
@@ -70,6 +48,7 @@ index 8becf20d69..dce8eabc61 100644
 -				return SUCCESS;
 +				result = SUCCESS;
  			}
+-			efree(retval_ptr);
 -			zval_dtor(zsig);
 -			efree(zsig);
 -			return FAILURE;

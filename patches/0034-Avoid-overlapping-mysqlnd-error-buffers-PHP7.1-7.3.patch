@@ -1,0 +1,25 @@
+From 0a4ae74c3affa48d2d2399c36b6742437b767102 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 00:02:34 +0530
+Subject: [PATCH] Avoid an overlapping copy in the mysqlnd connection error
+ handler
+
+SET_CLIENT_ERROR writes into the connection error buffer. Copy the
+message to a separate buffer before passing it to the setter.
+
+diff --git a/ext/mysqlnd/mysqlnd_connection.c b/ext/mysqlnd/mysqlnd_connection.c
+index 654673f500..3f988f1a60 100644
+--- a/ext/mysqlnd/mysqlnd_connection.c
++++ b/ext/mysqlnd/mysqlnd_connection.c
+@@ -798,7 +798,10 @@ err:
+ 
+ 	DBG_ERR_FMT("[%u] %.128s (trying to connect via %s)", conn->error_info->error_no, conn->error_info->error, conn->scheme.s);
+ 	if (!conn->error_info->error_no) {
+-		SET_CLIENT_ERROR(conn->error_info, CR_CONNECTION_ERROR, UNKNOWN_SQLSTATE, conn->error_info->error? conn->error_info->error:"Unknown error");
++		/* SET_CLIENT_ERROR writes to error_info->error. Keep the source separate. */
++		char message[sizeof(conn->error_info->error)];
++		strlcpy(message, conn->error_info->error, sizeof(message));
++		SET_CLIENT_ERROR(conn->error_info, CR_CONNECTION_ERROR, UNKNOWN_SQLSTATE, message);
+ 		php_error_docref(NULL, E_WARNING, "[%u] %.128s (trying to connect via %s)", conn->error_info->error_no, conn->error_info->error, conn->scheme.s);
+ 	}
+ 

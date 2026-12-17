@@ -1,0 +1,46 @@
+From 5d5849cd7fe508cbd6f009d0dd91bca574e059c9 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 02:21:09 +0530
+Subject: [PATCH] Restore the caller opline after Apache subrequests on PHP 5.6
+
+An included script runs as a top-level call, so the executor clears
+EG(opline_ptr) when it returns. Put the pointer back so that errors and
+exceptions in the including script report their line again.
+
+diff --git a/sapi/apache2handler/sapi_apache2.c b/sapi/apache2handler/sapi_apache2.c
+index e3a74e3e85..0c59d4f2e2 100644
+--- a/sapi/apache2handler/sapi_apache2.c
++++ b/sapi/apache2handler/sapi_apache2.c
+@@ -700,6 +700,7 @@ static int php_handler(request_rec *r)
+ 	void **vm_stack_top = NULL;
+ 	zend_execute_data *current_execute_data;
+ 	zend_op_array *active_op_array;
++	zend_op **opline_ptr;
+ 	zval **return_value_ptr_ptr;
+ 	zend_bool in_execution;
+ 	TSRMLS_FETCH();
+@@ -791,6 +792,7 @@ if (ctx == NULL) {
+ }
+ current_execute_data = EG(current_execute_data);
+ active_op_array = EG(active_op_array);
++opline_ptr = EG(opline_ptr);
+ return_value_ptr_ptr = EG(return_value_ptr_ptr);
+ in_execution = EG(in_execution);
+ zend_try {
+@@ -843,6 +845,8 @@ zend_try {
+ 			php_execute_script(&zfd TSRMLS_CC);
+ 		} else {
+ 			zend_execute_scripts(ZEND_INCLUDE TSRMLS_CC, NULL, 1, &zfd);
++			/* The executor clears it when a script that is not a nested call returns. */
++			EG(opline_ptr) = opline_ptr;
+ 		}
+ 
+ 		apr_table_set(r->notes, "mod_php_memory_usage",
+@@ -858,6 +862,7 @@ zend_try {
+ 		 * and what zend_execute_scripts() could not restore. */
+ 		EG(current_execute_data) = current_execute_data;
+ 		EG(active_op_array) = active_op_array;
++		EG(opline_ptr) = opline_ptr;
+ 		EG(return_value_ptr_ptr) = return_value_ptr_ptr;
+ 		EG(in_execution) = in_execution;
+ 	}

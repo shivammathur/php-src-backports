@@ -1,0 +1,40 @@
+From 6eb5f9d565d8a61dfa539ed3ef860af4a5406445 Mon Sep 17 00:00:00 2001
+From: "Christoph M. Becker" <cmbecker69@gmx.de>
+Date: Tue, 6 Dec 2022 17:37:47 +0100
+Subject: [PATCH] Fix GH-9949: Partial content on incomplete POST request
+
+Backport php/php-src@aef7d810d3c32049e1942de98cbfc6542cbeb61c.
+Propagate deferred Apache bailouts before returning zero on a failed read.
+
+diff --git a/sapi/apache2handler/sapi_apache2.c b/sapi/apache2handler/sapi_apache2.c
+index 55c5fdf2c6..c402d64fd7 100644
+--- a/sapi/apache2handler/sapi_apache2.c
++++ b/sapi/apache2handler/sapi_apache2.c
+@@ -210,6 +210,7 @@ php_apache_sapi_read_post(char *buf, size_t count_bytes)
+ 	php_struct *ctx = SG(server_context);
+ 	request_rec *r;
+ 	apr_bucket_brigade *brigade;
++	apr_status_t status;
+ 
+ 	r = ctx->r;
+ 	brigade = ctx->brigade;
+@@ -221,7 +222,7 @@ php_apache_sapi_read_post(char *buf, size_t count_bytes)
+ 	 * need to make sure that if data is available we fill the buffer completely.
+ 	 */
+ 
+-	while (ap_get_brigade(r->input_filters, brigade, AP_MODE_READBYTES, APR_BLOCK_READ, len) == APR_SUCCESS) {
++	while ((status = ap_get_brigade(r->input_filters, brigade, AP_MODE_READBYTES, APR_BLOCK_READ, len)) == APR_SUCCESS) {
+ 		apr_brigade_flatten(brigade, buf, &len);
+ 		apr_brigade_cleanup(brigade);
+ 		tlen += len;
+@@ -233,6 +234,10 @@ php_apache_sapi_read_post(char *buf, size_t count_bytes)
+ 	}
+ 	php_apache_resume_bailout(ctx);
+ 
++	if (status != APR_SUCCESS) {
++		return 0;
++	}
++
+ 	return tlen;
+ }
+ 

@@ -1,0 +1,136 @@
+From 8f69372b27b054bf99fcdd83338889872cf96971 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 02:21:20 +0530
+Subject: [PATCH] Add the payload server helper for the Firebird tests
+
+The Firebird regression tests require payload_server.inc, which only
+PHP 7.4 and newer have. Add it with a string command for proc_open()
+and without type declarations so it also runs on PHP 5.6. Bind the
+server to 127.0.0.1 because older versions report IPv6 socket names
+without brackets.
+
+diff --git a/ext/pdo_firebird/tests/payload_server.inc b/ext/pdo_firebird/tests/payload_server.inc
+new file mode 100644
+index 0000000000..ae5b8a724c
+--- /dev/null
++++ b/ext/pdo_firebird/tests/payload_server.inc
+@@ -0,0 +1,92 @@
++<?php
++
++function run_server($payloadFile) {
++    $cmd = [getenv("TEST_PHP_EXECUTABLE"), "-n", __DIR__ . "/payload_server.php", $payloadFile];
++    $descriptorspec = array(
++        0 => STDIN,
++        1 => STDOUT,
++        2 => ['pipe', 'w'],
++    );
++    // proc_open() takes a string command before PHP 7.4. Run the server itself, not a shell around it.
++    $cmd = implode(' ', array_map('escapeshellarg', $cmd));
++    if (DIRECTORY_SEPARATOR === '\\') {
++        $proc = proc_open($cmd, $descriptorspec, $pipes, null, null, ['bypass_shell' => true]);
++    } else {
++        $proc = proc_open('exec ' . $cmd, $descriptorspec, $pipes);
++    }
++
++    // First, wait for the payload server to declare itself ready.
++    $bound = null;
++    stream_set_blocking($pipes[2], false);
++    for ($i = 0; $i < 60; $i++) {
++        usleep(50000); // 50ms per try
++        $status = proc_get_status($proc);
++        if (empty($status['running'])) {
++            echo "Server is not running\n";
++            proc_terminate($proc);
++            exit(1);
++        }
++        while (($line = fgets($pipes[2])) !== false) {
++            if (preg_match('/FB payload server listening on (.+)/', $line, $matches)) {
++                $bound = $matches[1];
++                // Now that we've identified the listen address, close STDERR.
++                // Otherwise the pipe may clog up with unread log messages.
++                fclose($pipes[2]);
++                break 2;
++            }
++        }
++    }
++
++    if ($bound === null) {
++        echo "Server did not output startup message";
++        proc_terminate($proc);
++        exit(1);
++    }
++
++    // Now wait for a connection to succeed.
++    // note: even when server prints 'FB payload server listening on localhost:12345'
++    //       it might not be listening yet...need to wait until fsockopen() call returns
++    $error = "Unable to connect to server\n";
++    for ($i=0; $i < 60; $i++) {
++        usleep(50000); // 50ms per try
++        $status = proc_get_status($proc);
++        $fp = fsockopen("tcp://$bound");
++        // Failure, the server is no longer running
++        if (!($status && $status['running'])) {
++            $error = "Server is not running\n";
++            break;
++        }
++        // Success, Connected to servers
++        if ($fp) {
++            $error = '';
++            break;
++        }
++    }
++
++    if ($fp) {
++        fclose($fp);
++    }
++
++    if ($error) {
++        echo $error;
++        proc_terminate($proc);
++        exit(1);
++    }
++
++    register_shutdown_function(
++        function($proc) {
++            proc_terminate($proc);
++            /* Wait for server to shutdown */
++            for ($i = 0; $i < 60; $i++) {
++                $status = proc_get_status($proc);
++                if (!($status && $status['running'])) {
++                    break;
++                }
++                usleep(50000);
++            }
++        },
++        $proc
++    );
++
++    return $bound;
++}
+diff --git a/ext/pdo_firebird/tests/payload_server.php b/ext/pdo_firebird/tests/payload_server.php
+new file mode 100644
+index 0000000000..10eaa8777c
+--- /dev/null
++++ b/ext/pdo_firebird/tests/payload_server.php
+@@ -0,0 +1,21 @@
++<?php
++
++// PHP 7.2 and older report IPv6 socket names without brackets, so bind to IPv4.
++$socket = stream_socket_server("tcp://127.0.0.1:0", $errno, $errstr);
++if (!$socket) {
++    echo "Can't start server: $errstr ($errno)\n";
++    exit(1);
++}
++
++$filename = $argv[1];
++$payload = file_get_contents($filename);
++if ($payload === false) {
++    echo "Can't read $filename\n";
++    exit(1);
++}
++
++fputs(STDERR, "FB payload server listening on " . stream_socket_get_name($socket, false) . "\n");
++
++while ($conn = stream_socket_accept($socket)) {
++    fwrite($conn, $payload);
++}
