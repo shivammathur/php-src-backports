@@ -27,6 +27,7 @@
 #include <fcntl.h>
 
 #ifdef PHP_WIN32
+#include <io.h>
 #define O_RDONLY _O_RDONLY
 #include "win32/param.h"
 #include "win32/winutil.h"
@@ -176,7 +177,23 @@ static int php_do_open_temporary_file(const char *path, const char *pfx, zend_st
 			free(opened_path);
 			return -1;
 		}
-		fd = VCWD_OPEN_MODE(opened_path, open_flags, 0600);
+		if (flags & PHP_TMP_FILE_TRACK) {
+			/* Allow hard-exit cleanup to unlink the file while it is open. */
+			HANDLE handle = CreateFileW(pathw, GENERIC_READ | GENERIC_WRITE,
+				FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+				NULL, TRUNCATE_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+			if (handle != INVALID_HANDLE_VALUE) {
+				fd = _open_osfhandle((intptr_t) handle, _O_RDWR | _O_BINARY);
+				if (fd == -1) {
+					CloseHandle(handle);
+				}
+			}
+			if (fd == -1) {
+				DeleteFileW(pathw);
+			}
+		} else {
+			fd = VCWD_OPEN_MODE(opened_path, open_flags, 0600);
+		}
 	}
 
 	free(cwdw);
