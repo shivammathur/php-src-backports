@@ -209,6 +209,12 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char 
 			return stream;
 		}
 		close(fd);
+		unlink(opened_path);
+		php_untrack_temporary_file(opened_path);
+		efree(opened_path);
+		if (opened_path_ptr) {
+			*opened_path_ptr = NULL;
+		}
 
 		php_error_docref(NULL TSRMLS_CC, E_WARNING, "unable to allocate stream");
 
