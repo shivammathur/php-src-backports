@@ -228,6 +228,12 @@ PHPAPI php_stream *_php_stream_fopen_temporary_file(const char *dir, const char 
 			return stream;
 		}
 		close(fd);
+		unlink(ZSTR_VAL(opened_path));
+		php_untrack_temporary_file(opened_path);
+		zend_string_release(opened_path);
+		if (opened_path_ptr) {
+			*opened_path_ptr = NULL;
+		}
 
 		php_error_docref(NULL, E_WARNING, "unable to allocate stream");
 
