@@ -6,6 +6,7 @@
 0010-Fix-GH-16168-Fix-inline-assembly-labels-to-not-crash-PHP8.0.patch
 sury/8.0/0159-Extract-public-key-portion-via-PEM-roundtrip.patch
 sury/8.0/0160-Fix-openssl-memory-leaks.patch
+sury/8.0/0163-Fix-GH-16432-PHP-FPM-8.2-SIGSEGV-in-fpm_get_status.patch
 0018-Escape-FPM-JSON-status-fields-PHP8.0.patch
 0016-Guard-session-settings-during-upload-progress-PHP8.0-8.1.patch
 0013-Backport-OpenSSL-4.0-compatibility-PHP8.0.patch
