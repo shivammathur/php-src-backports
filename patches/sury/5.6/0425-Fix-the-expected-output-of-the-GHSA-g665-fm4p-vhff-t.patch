@@ -1,0 +1,40 @@
+From d8c339a74c56573d4d0b74ce8ae95ff38593706f Mon Sep 17 00:00:00 2001
+From: Jamal Tantaoui <jamal@tantaoui.com>
+Date: Sun, 25 Oct 2026 16:03:46 +0100
+Subject: [PATCH] Fix the expected output of the GHSA-g665-fm4p-vhff tests
+
+Before 8.0, ldap_escape() reports a value that is too long with
+zend_throw_exception(), as ValueError and zend_argument_value_error() do not
+exist there, so the message has no "ldap_escape(): " prefix. These tests only
+run on 32-bit builds.
+
+(cherry picked from commit 458a1fd247f0fcb04e1129243125aa56a51ac648)
+(cherry picked from commit 75de15fde4de9a5d1c91b329e14f0908544a6d93)
+(cherry picked from commit cf35e2a8b99c4a62e78aa508487178e6d2779543)
+(cherry picked from commit a944650527396b3452ae1e7d74e1e32e8dd06d3a)
+
+diff --git a/ext/ldap/tests/GHSA-g665-fm4p-vhff-1.phpt b/ext/ldap/tests/GHSA-g665-fm4p-vhff-1.phpt
+index 734bbe91d4..53844e077b 100644
+--- a/ext/ldap/tests/GHSA-g665-fm4p-vhff-1.phpt
++++ b/ext/ldap/tests/GHSA-g665-fm4p-vhff-1.phpt
+@@ -24,5 +24,5 @@ try {
+ }
+ ?>
+ --EXPECT--
+-ldap_escape(): Argument #1 ($value) is too long
+-ldap_escape(): Argument #1 ($value) is too long
++Argument #1 ($value) is too long
++Argument #1 ($value) is too long
+diff --git a/ext/ldap/tests/GHSA-g665-fm4p-vhff-2.phpt b/ext/ldap/tests/GHSA-g665-fm4p-vhff-2.phpt
+index 5c1b0fb661..c774cc8b9d 100644
+--- a/ext/ldap/tests/GHSA-g665-fm4p-vhff-2.phpt
++++ b/ext/ldap/tests/GHSA-g665-fm4p-vhff-2.phpt
+@@ -25,5 +25,5 @@ try {
+ }
+ ?>
+ --EXPECT--
+-ldap_escape(): Argument #1 ($value) is too long
+-ldap_escape(): Argument #1 ($value) is too long
++Argument #1 ($value) is too long
++Argument #1 ($value) is too long
+
