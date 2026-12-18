@@ -338,23 +338,9 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s TSRMLS_DC)
 	} else {
 		if (FAIL == (ret = PACKET_READ(fields_eof, stmt->conn))) {
 			if (stmt->result) {
-				stmt->result->m.free_result_contents(stmt->result TSRMLS_CC);
-				if (stmt->result->conn) {
-					stmt->result->conn->m->free_reference(stmt->result->conn TSRMLS_CC);
-					stmt->result->conn = NULL;
-				}
-				mnd_efree(stmt->result);
-				/* The memset() below resets the statement, so release what it still owns first. */
-				stmt->conn->m->free_reference(stmt->conn TSRMLS_CC);
-				if (stmt->execute_cmd_buffer.buffer) {
-					mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
-				}
-				if (stmt->error_info->error_list) {
-					zend_llist_clean(stmt->error_info->error_list);
-					mnd_pefree(stmt->error_info->error_list, s->persistent);
-					stmt->error_info->error_list = NULL;
-				}
-				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
+				stmt->result->m.free_result_internal(stmt->result TSRMLS_CC);
+				stmt->result = NULL;
+				stmt->field_count = stmt->param_count = 0;
 				stmt->state = MYSQLND_STMT_INITTED;
 			}
 		} else {
@@ -391,7 +377,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 	SET_EMPTY_ERROR(*stmt->error_info);
 	SET_EMPTY_ERROR(*stmt->conn->error_info);
 
-	if (stmt->state > MYSQLND_STMT_INITTED) {
+	if (stmt->state > MYSQLND_STMT_INITTED || stmt->stmt_id) {
 		/* See if we have to clean the wire */
 		if (stmt->state == MYSQLND_STMT_WAITING_USE_OR_STORE) {
 			/* Do implicit use_result and then flush the result */
