@@ -1,0 +1,44 @@
+From 67a19c23a75c02407691826007cf8d7c16912514 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 23:00:05 +0530
+Subject: [PATCH] Consume FastCGI padding on empty STDIN and PARAMS records
+
+Skip the padding before reading another record, including when the
+STDIN terminator is read with the body. Do not reuse the connection
+after a short padding read.
+
+diff --git a/main/fastcgi.c b/main/fastcgi.c
+index 23235bf461..27911a54bd 100644
+--- a/main/fastcgi.c
++++ b/main/fastcgi.c
+@@ -1074,7 +1074,8 @@ static int fcgi_read_request(fcgi_request *req)
+ 	padding = hdr.paddingLength;
+ 
+ 	while (hdr.type == FCGI_STDIN && len == 0) {
+-		if (safe_read(req, &hdr, sizeof(fcgi_header)) != sizeof(fcgi_header) ||
++		if ((padding && safe_read(req, buf, padding) != padding) ||
++		    safe_read(req, &hdr, sizeof(fcgi_header)) != sizeof(fcgi_header) ||
+ 		    hdr.version < FCGI_VERSION_1) {
+ 			return 0;
+ 		}
+@@ -1155,6 +1156,10 @@ static int fcgi_read_request(fcgi_request *req)
+ 			len = (hdr.contentLengthB1 << 8) | hdr.contentLengthB0;
+ 			padding = hdr.paddingLength;
+ 		}
++		if (hdr.type == FCGI_PARAMS && padding && safe_read(req, buf, padding) != padding) {
++			req->keep = 0;
++			return 0;
++		}
+ 	} else if (hdr.type == FCGI_GET_VALUES) {
+ 		unsigned char *p = buf + sizeof(fcgi_header);
+ 		zval *value;
+@@ -1236,6 +1241,9 @@ int fcgi_read(fcgi_request *req, char *str, int len)
+ 			req->in_len = (hdr.contentLengthB1 << 8) | hdr.contentLengthB0;
+ 			req->in_pad = hdr.paddingLength;
+ 			if (req->in_len == 0) {
++				if (req->in_pad && safe_read(req, buf, req->in_pad) != req->in_pad) {
++					req->keep = 0;
++				}
+ 				return n;
+ 			}
+ 		}

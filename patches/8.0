@@ -26,3 +26,4 @@ sury/8.0/0190-Ensure-that-type-widening-converges.patch
 0040-Reject-empty-mysqlnd-row-packets-PHP7.0-8.1.patch
 0043-Preserve-mysqlnd-statement-errors-on-prepare-failure-PHP8.0-8.1.patch
 0047-Preserve-mysqlnd-prepare-errors-on-early-disconnects-PHP8.0-8.1.patch
+0048-Consume-padding-on-empty-FastCGI-records-PHP7.0-8.1.patch
