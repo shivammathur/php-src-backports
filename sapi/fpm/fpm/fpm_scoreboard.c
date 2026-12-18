@@ -231,6 +231,9 @@ struct fpm_scoreboard_s *fpm_scoreboard_copy(struct fpm_scoreboard_s *scoreboard
 
 	if (!scoreboard) {
 		scoreboard = fpm_scoreboard_get();
+		if (!scoreboard) {
+			return NULL;
+		}
 	}
 
 	if (copy_procs) {
