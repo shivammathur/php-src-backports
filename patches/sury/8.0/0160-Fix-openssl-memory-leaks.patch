@@ -1,0 +1,34 @@
+From ca6fdd540a7436ce80cea9616964cf159ae1e6db Mon Sep 17 00:00:00 2001
+From: Nikita Popov <nikita.ppv@gmail.com>
+Date: Wed, 11 Aug 2021 10:11:12 +0200
+Subject: [PATCH] Fix openssl memory leaks
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Some leaks that snuck in during refactorings.
+
+Only the openssl_csr_get_public_key() part is needed here: the key
+returned by X509_REQ_get_pubkey() has to be freed after "Extract public
+key portion via PEM roundtrip". The other part is for code that PHP 8.0
+does not have.
+
+(cherry picked from commit 7d2a2c7dc0447c81316d14f3a43a4b6a8ce0b982)
+
+Surý: php8.0/debian/patches/0160-Fix-openssl-memory-leaks.patch
+
+diff --git a/ext/openssl/openssl.c b/ext/openssl/openssl.c
+index 60cfc3af39..2b422a6757 100644
+--- a/ext/openssl/openssl.c
++++ b/ext/openssl/openssl.c
+@@ -3564,7 +3564,9 @@ PHP_FUNCTION(openssl_csr_get_public_key)
+ 	}
+ 
+ 	/* Retrieve the public key from the CSR */
+-	EVP_PKEY *tpubkey = php_openssl_extract_public_key(X509_REQ_get_pubkey(csr));
++	EVP_PKEY *orig_key = X509_REQ_get_pubkey(csr);
++	EVP_PKEY *tpubkey = orig_key ? php_openssl_extract_public_key(orig_key) : NULL;
++	EVP_PKEY_free(orig_key);
+ 
+ 	if (csr_str) {
+ 		/* We need to free the original CSR if it was freshly created */

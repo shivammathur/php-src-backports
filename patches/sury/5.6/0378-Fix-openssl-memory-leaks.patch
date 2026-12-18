@@ -1,0 +1,43 @@
+From c8c70c1ad0073a10576c554d27b6ca7c6dbc8c4b Mon Sep 17 00:00:00 2001
+From: Nikita Popov <nikita.ppv@gmail.com>
+Date: Wed, 11 Aug 2021 10:11:12 +0200
+Subject: [PATCH] Fix openssl memory leaks
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Some leaks that snuck in during refactorings.
+
+Only the openssl_csr_get_public_key() part is needed here: the key
+returned by X509_REQ_get_pubkey() has to be freed after "Extract public
+key portion via PEM roundtrip". The other part is for code that PHP 5.6
+does not have.
+
+(cherry picked from commit 7d2a2c7dc0447c81316d14f3a43a4b6a8ce0b982)
+
+Surý: php5.6/debian/patches/0378-Fix-openssl-memory-leaks.patch
+
+diff --git a/ext/openssl/openssl.c b/ext/openssl/openssl.c
+index c0395f2157..6392dba66d 100644
+--- a/ext/openssl/openssl.c
++++ b/ext/openssl/openssl.c
+@@ -3226,7 +3226,7 @@ PHP_FUNCTION(openssl_csr_get_public_key)
+ 	long csr_resource;
+ 
+ 	X509_REQ * csr;
+-	EVP_PKEY *tpubkey;
++	EVP_PKEY *orig_key, *tpubkey;
+ 
+ 	if (zend_parse_parameters(ZEND_NUM_ARGS() TSRMLS_CC, "Z|b", &zcsr, &use_shortnames) == FAILURE) {
+ 		return;
+@@ -3239,7 +3239,9 @@ PHP_FUNCTION(openssl_csr_get_public_key)
+ 	}
+ 
+ 	/* Retrieve the public key from the CSR */
+-	tpubkey = php_openssl_extract_public_key(X509_REQ_get_pubkey(csr));
++	orig_key = X509_REQ_get_pubkey(csr);
++	tpubkey = orig_key ? php_openssl_extract_public_key(orig_key) : NULL;
++	EVP_PKEY_free(orig_key);
+ 
+ 	if (tpubkey == NULL) {
+ 		RETURN_FALSE;

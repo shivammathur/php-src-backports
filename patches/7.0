@@ -7,6 +7,8 @@ sury/7.0/0127-Fix-bug-76895.patch
 0008-Remove-use-of-register-keywork-in-headers-PHP-7.0.patch
 0011-Backport-4fe82131-Backport-libxml2-2.13.2-fixes-1481-PHP7.0.patch
 0001-Add-support-for-ICU-70.1-PHP7.0-7.2.patch
+sury/7.0/0338-Extract-public-key-portion-via-PEM-roundtrip.patch
+sury/7.0/0339-Fix-openssl-memory-leaks.patch
 0018-Escape-FPM-JSON-status-fields-PHP7.0-7.2.patch
 0016-Guard-session-settings-during-upload-progress-PHP7.0.patch
 0025-Use-IPv4-loopback-in-SOAP-test-PHP7.0-7.3.patch
