@@ -1,0 +1,45 @@
+From e45e4f9f98b5bb940273ce56311991770ebb0434 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 16:38:40 +0530
+Subject: [PATCH] Preserve mysqlnd errors across failed prepare retries
+
+A failed command can set only the connection error. Copy it to the
+original statement unless the statement already has an error. Closing
+a temporary statement clears the connection error, so restore it from
+the original statement after cleanup.
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 6dc2582d4d..500020f8b2 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -438,7 +438,6 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 
+ 		ret = conn->command->stmt_prepare(conn, query_string);
+ 		if (FAIL == ret) {
+-			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}
+@@ -476,7 +475,6 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 		if (FAIL == result->m.read_result_metadata(result, conn) ||
+ 			FAIL == mysqlnd_stmt_prepare_read_eof(s_to_prepare))
+ 		{
+-			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}
+@@ -501,8 +499,14 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 	DBG_RETURN(PASS);
+ 
+ fail:
++	if (!stmt->error_info->error_no && conn->error_info->error_no) {
++		COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
++	}
+ 	if (stmt_to_prepare != stmt && s_to_prepare) {
+ 		s_to_prepare->m->dtor(s_to_prepare, TRUE);
++		if (stmt->error_info->error_no) {
++			COPY_CLIENT_ERROR(conn->error_info, *stmt->error_info);
++		}
+ 	}
+ 	stmt->state = MYSQLND_STMT_INITTED;
+ 
