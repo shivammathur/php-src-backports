@@ -1,0 +1,73 @@
+From 1ba2486257b52fe6c911746d1e6e97162c3018f2 Mon Sep 17 00:00:00 2001
+From: Arnaud Le Blanc <arnaud.lb@gmail.com>
+Date: Wed, 3 Sep 2025 16:17:23 +0200
+Subject: [PATCH] Ensure that type widening converges
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Range analysis may fail to converge (the process hangs) when the transfer
+function zend_inference_calc_range produces a smaller range.
+
+Fix by ensuring that the widening operator zend_inference_widening_meet
+allows only widening. This matches the inference rules in figure 13 of the
+paper.
+
+Fixes GH-19679
+Closes GH-19683
+
+(cherry picked from commit bd88a54934f4953987c0085c574e482c6b50dc0d)
+(cherry picked from commit f1d611f87cd408b8c8b42876a65e5ed361961877)
+(cherry picked from commit 3e37139d4e3b84c31f712ac9cb6f771ed150d434)
+
+Surý: php7.4/debian/patches/0227-Ensure-that-type-widening-converges.patch
+
+diff --git a/Zend/tests/gh19679.phpt b/Zend/tests/gh19679.phpt
+new file mode 100644
+index 0000000000..ab7f3be344
+--- /dev/null
++++ b/Zend/tests/gh19679.phpt
+@@ -0,0 +1,22 @@
++--TEST--
++GH-19679: zend_ssa_range_widening does not converge
++--SKIPIF--
++<?php
++if (PHP_INT_SIZE !== 8) {
++  die('skip output depends PHP_INT_SIZE=8');
++}
++?>
++--FILE--
++<?php
++function test() {
++    $a = PHP_INT_MIN+1;
++    $b = 0;
++    while ($b++ < 3) {
++        $a = (int) ($a-- - $b - 1);
++    }
++    return $a;
++}
++var_dump(test() == PHP_INT_MIN);
++?>
++--EXPECT--
++bool(true)
+diff --git a/ext/opcache/Optimizer/zend_inference.c b/ext/opcache/Optimizer/zend_inference.c
+index d0a7842204..9b37dac74c 100644
+--- a/ext/opcache/Optimizer/zend_inference.c
++++ b/ext/opcache/Optimizer/zend_inference.c
+@@ -1537,12 +1537,16 @@ int zend_inference_widening_meet(zend_ssa_var_info *var_info, zend_ssa_range *r)
+ 		    r->min < var_info->range.min) {
+ 			r->underflow = 1;
+ 			r->min = ZEND_LONG_MIN;
++		} else {
++			r->min = var_info->range.min;
+ 		}
+ 		if (r->overflow ||
+ 		    var_info->range.overflow ||
+ 		    r->max > var_info->range.max) {
+ 			r->overflow = 1;
+ 			r->max = ZEND_LONG_MAX;
++		} else {
++			r->max = var_info->range.max;
+ 		}
+ 		if (var_info->range.min == r->min &&
+ 		    var_info->range.max == r->max &&
