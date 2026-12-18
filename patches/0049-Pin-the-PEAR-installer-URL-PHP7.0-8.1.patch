@@ -1,0 +1,21 @@
+From 78499febf13f0f517e3343d9bd4a9248b38d3c5f Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Sat, 19 Dec 2026 01:39:14 +0530
+Subject: [PATCH] Pin the PEAR installer to a pearweb_phars commit
+
+The pear.php.net installer endpoint can return an empty response with
+HTTP 200. Fetch the official PHAR from a fixed Git revision instead.
+
+diff --git a/pear/Makefile.frag b/pear/Makefile.frag
+index bbe8ec3513..2f7b645ce7 100644
+--- a/pear/Makefile.frag
++++ b/pear/Makefile.frag
+@@ -9,7 +9,7 @@ WGET = `which wget 2>/dev/null`
+ FETCH = `which fetch 2>/dev/null`
+ PEAR_PREFIX = -dp a${program_prefix}
+ PEAR_SUFFIX = -ds a$(program_suffix)
+-PEAR_INSTALLER_URL = https://pear.php.net/install-pear-nozlib.phar
++PEAR_INSTALLER_URL = https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar
+ 
+ install-pear-installer: $(SAPI_CLI_PATH)
+ 	@$(top_builddir)/sapi/cli/php $(PEAR_INSTALL_FLAGS) pear/install-pear-nozlib.phar -d "$(peardir)" -b "$(bindir)" ${PEAR_PREFIX} ${PEAR_SUFFIX}

@@ -1,0 +1,27 @@
+From 65ca2cb3648d26f32f9fca0ac27c86a52fef673e Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Sat, 19 Dec 2026 01:39:14 +0530
+Subject: [PATCH] Pin the PEAR installer to a pearweb_phars commit
+
+The pear.php.net installer endpoint can return an empty response with
+HTTP 200. Fetch the official PHAR from a fixed Git revision instead.
+
+diff --git a/pear/Makefile.frag b/pear/Makefile.frag
+index 00bacae2df..779d470938 100644
+--- a/pear/Makefile.frag
++++ b/pear/Makefile.frag
+@@ -20,11 +20,11 @@ install-pear:
+ 			cp $(srcdir)/install-pear-nozlib.phar $(builddir)/install-pear-nozlib.phar; \
+ 		else \
+ 			if test ! -z "$(WGET)" && test -x "$(WGET)"; then \
+-				"$(WGET)" http://pear.php.net/install-pear-nozlib.phar -nd -P $(builddir)/; \
++				"$(WGET)" https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar -nd -P $(builddir)/; \
+ 			elif test ! -z "$(FETCH)" && test -x "$(FETCH)"; then \
+-				"$(FETCH)" -o $(builddir)/ http://pear.php.net/install-pear-nozlib.phar; \
++				"$(FETCH)" -o $(builddir)/ https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar; \
+ 			else \
+-				$(top_builddir)/sapi/cli/php -n $(srcdir)/fetch.php http://pear.php.net/install-pear-nozlib.phar $(builddir)/install-pear-nozlib.phar; \
++				$(top_builddir)/sapi/cli/php -n $(srcdir)/fetch.php https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar $(builddir)/install-pear-nozlib.phar; \
+ 			fi \
+ 		fi \
+ 	fi

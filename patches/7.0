@@ -36,3 +36,4 @@ sury/7.0/0384-Fix-GHSA-r6x9-5r99-36j7-for-7.2-and-older-also-free-.patch
 0039-Add-Firebird-payload-server-test-helper-PHP5.6-7.3.patch
 0040-Reject-empty-mysqlnd-row-packets-PHP7.0-8.1.patch
 0048-Consume-padding-on-empty-FastCGI-records-PHP7.0-8.1.patch
+0049-Pin-the-PEAR-installer-URL-PHP7.0-8.1.patch

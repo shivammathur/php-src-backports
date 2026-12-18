@@ -13,3 +13,4 @@
 0040-Reject-empty-mysqlnd-row-packets-PHP5.6.patch
 0048-Consume-padding-on-empty-FastCGI-records-PHP5.6.patch
 0020-Preserve-OpenSSL-1.0-variant-PHP5.6.patch
+0049-Pin-the-PEAR-installer-URL-PHP5.6.patch
