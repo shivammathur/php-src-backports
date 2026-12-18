@@ -1,0 +1,39 @@
+From 2ac0aa4ab79e7974e3a76279ba885345a1fac56f Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 23:00:05 +0530
+Subject: [PATCH] Preserve mysqlnd prepare errors on early disconnects
+
+Report a connection error on the statement if the prepare response or
+parameter metadata read fails before the field metadata terminator.
+Keep a statement-specific error when one is already available.
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 9a560da94b..b75965c40d 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -436,7 +436,6 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 
+ 		ret = conn->command->stmt_prepare(conn, query_string);
+ 		if (FAIL == ret) {
+-			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}
+@@ -474,7 +473,6 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 		if (FAIL == result->m.read_result_metadata(result, conn) ||
+ 			FAIL == mysqlnd_stmt_prepare_read_eof(s))
+ 		{
+-			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}
+@@ -484,6 +482,9 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 	DBG_RETURN(PASS);
+ 
+ fail:
++	if (!stmt->error_info->error_no && conn->error_info->error_no) {
++		COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
++	}
+ 	DBG_INF("FAIL");
+ 	DBG_RETURN(FAIL);
+ }
