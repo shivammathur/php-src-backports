@@ -451,7 +451,6 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 		if (FAIL == result->m.read_result_metadata(result, stmt_to_prepare->conn) ||
 			FAIL == mysqlnd_stmt_prepare_read_eof(s_to_prepare))
 		{
-			COPY_CLIENT_ERROR(*stmt->error_info, *stmt->conn->error_info);
 			goto fail;
 		}
 	}
@@ -476,8 +475,14 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 	DBG_RETURN(PASS);
 
 fail:
+	if (!stmt->error_info->error_no && stmt->conn->error_info->error_no) {
+		COPY_CLIENT_ERROR(*stmt->error_info, *stmt->conn->error_info);
+	}
 	if (stmt_to_prepare != stmt && s_to_prepare) {
 		s_to_prepare->m->dtor(s_to_prepare, TRUE);
+		if (stmt->error_info->error_no) {
+			COPY_CLIENT_ERROR(*stmt->conn->error_info, *stmt->error_info);
+		}
 	}
 	stmt->state = MYSQLND_STMT_INITTED;
 
