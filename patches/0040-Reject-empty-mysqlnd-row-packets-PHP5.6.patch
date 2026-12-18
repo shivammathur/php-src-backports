@@ -1,0 +1,22 @@
+From ed622766bfc3e0c6ba8f2c8d60f78754c4205c40 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 08:04:49 +0530
+Subject: [PATCH] Reject empty mysqlnd row packets before reading the marker
+
+
+diff --git a/ext/mysqlnd/mysqlnd_wireprotocol.c b/ext/mysqlnd/mysqlnd_wireprotocol.c
+index 6317b53d77..eda407aa20 100644
+--- a/ext/mysqlnd/mysqlnd_wireprotocol.c
++++ b/ext/mysqlnd/mysqlnd_wireprotocol.c
+@@ -1991,6 +1991,11 @@ php_mysqlnd_rowp_read(void * _packet, MYSQLND_CONN_DATA * conn TSRMLS_DC)
+ 	packet->header.size = data_size;
+ 	packet->row_buffer->app = data_size;
+ 
++	if (!data_size) {
++		php_error_docref(NULL TSRMLS_CC, E_WARNING, "Premature end of row packet");
++		ret = FAIL;
++		goto end;
++	}
+ 	if (ERROR_MARKER == (*(p = packet->row_buffer->ptr))) {
+ 		/*
+ 		   Error message as part of the result set,
