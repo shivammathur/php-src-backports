@@ -22,5 +22,6 @@ sury/8.0/0190-Ensure-that-type-widening-converges.patch
 0033-Check-mysqlnd-scramble-terminator-PHP7.2-8.1.patch
 0034-Avoid-overlapping-mysqlnd-error-buffers-PHP7.4-8.0.patch
 0035-Reset-Firebird-BLOB-outputs-PHP7.0-8.0.patch
+0046-Clear-Firebird-BLOB-outputs-on-close-failure-PHP5.6-8.0.patch
 0040-Reject-empty-mysqlnd-row-packets-PHP7.0-8.1.patch
 0043-Preserve-mysqlnd-statement-errors-on-prepare-failure-PHP8.0-8.1.patch

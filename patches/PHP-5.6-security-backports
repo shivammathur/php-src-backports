@@ -6,6 +6,7 @@
 0033-Check-mysqlnd-scramble-terminator-PHP5.6.patch
 0034-Avoid-overlapping-mysqlnd-error-buffers-PHP5.6.patch
 0035-Reset-Firebird-BLOB-outputs-PHP5.6.patch
+0046-Clear-Firebird-BLOB-outputs-on-close-failure-PHP5.6-8.0.patch
 0037-Use-full-pointers-as-SOAP-schema-keys-PHP5.6.patch
 0038-Restore-Apache-caller-opline-PHP5.6.patch
 0039-Add-Firebird-payload-server-test-helper-PHP5.6-7.3.patch

@@ -1,0 +1,23 @@
+From 554df0b877a3c25a74b3cffe71d66a062ba895c1 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 21:59:22 +0530
+Subject: [PATCH] Clear the PDO Firebird column when closing a BLOB fails
+
+PDO consumes the column even when get_col() returns failure. Discard
+the BLOB value on a close error and preserve the statement error.
+
+diff --git a/ext/pdo_firebird/firebird_statement.c b/ext/pdo_firebird/firebird_statement.c
+index 8cb14d9711..7d08d4ff0f 100644
+--- a/ext/pdo_firebird/firebird_statement.c
++++ b/ext/pdo_firebird/firebird_statement.c
+@@ -369,6 +369,10 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, zval *result, ISC_QU
+ 
+ fetch_blob_end:
+ 	if (isc_close_blob(H->isc_status, &blobh)) {
++		if (retval && len) {
++			zval_ptr_dtor_str(result);
++			ZVAL_NULL(result);
++		}
+ 		RECORD_ERROR(stmt);
+ 		return 0;
+ 	}
