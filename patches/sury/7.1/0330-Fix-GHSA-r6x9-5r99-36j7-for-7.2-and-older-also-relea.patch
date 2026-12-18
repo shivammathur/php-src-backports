@@ -1,0 +1,28 @@
+From d684e231d07ac98781997d325a5f668d7eef8a6e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
+Date: Thu, 10 Dec 2026 14:23:14 +0100
+Subject: [PATCH] Fix GHSA-r6x9-5r99-36j7 for 7.2 and older: also release the
+ result's connection reference on the prepare EOF error path
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+(cherry picked from commit a37df25e3bdacc8cca30c8ede86c35e1069f30ae)
+
+Surý: php7.1/debian/patches/0330-Fix-GHSA-r6x9-5r99-36j7-for-7.2-and-older-also-relea.patch
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 0a51a5b16e..70e46acc4e 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -347,6 +347,10 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
+ 		if (FAIL == (ret = PACKET_READ(fields_eof))) {
+ 			if (stmt->result) {
+ 				stmt->result->m.free_result_contents(stmt->result);
++				if (stmt->result->conn) {
++					stmt->result->conn->m->free_reference(stmt->result->conn);
++					stmt->result->conn = NULL;
++				}
+ 				mnd_pefree(stmt->result, stmt->result->persistent);
+ 				/* The memset() below resets the statement, so release what it still owns first. */
+ 				conn->m->free_reference(conn);

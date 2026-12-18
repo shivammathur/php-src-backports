@@ -1,0 +1,27 @@
+From d1a99cc18be0135c6583617b92a125c18b7d8b00 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
+Date: Thu, 10 Dec 2026 13:07:22 +0100
+Subject: [PATCH] Fix GHSA-r6x9-5r99-36j7 for 7.1 and older: release what the
+ statement owns on the prepare EOF error path
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+(cherry picked from commit 3b0cd530c0a7336d73574527c20268457408dfb2)
+
+Surý: php7.0/debian/patches/0381-Fix-GHSA-r6x9-5r99-36j7-for-7.1-and-older-release-wh.patch
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 52a06d7615..c142fdb806 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -357,6 +357,9 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
+ 			if (stmt->result) {
+ 				stmt->result->m.free_result_contents(stmt->result);
+ 				mnd_pefree(stmt->result, stmt->result->persistent);
++				/* The memset() below resets the statement, so release what it still owns first. */
++				stmt->conn->m->free_reference(stmt->conn);
++				mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
+ 				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
+ 				stmt->state = MYSQLND_STMT_INITTED;
+ 			}

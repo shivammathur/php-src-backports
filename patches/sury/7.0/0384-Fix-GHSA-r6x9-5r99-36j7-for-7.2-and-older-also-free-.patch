@@ -1,0 +1,30 @@
+From 942408b4530eaedf4affb2a87e135a57011d9348 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
+Date: Thu, 10 Dec 2026 15:10:02 +0100
+Subject: [PATCH] Fix GHSA-r6x9-5r99-36j7 for 7.2 and older: also free the
+ statement's error list on the prepare EOF error path
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+(cherry picked from commit 2fc3a1e1040fae0d2d4db916a2851973c98292b0)
+(cherry picked from commit f79abbd4c2470734e08b400c3226e46abe27e137)
+
+Surý: php7.0/debian/patches/0384-Fix-GHSA-r6x9-5r99-36j7-for-7.2-and-older-also-free-.patch
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 3d9d6846fe..8681a9de4d 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -364,6 +364,11 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
+ 				/* The memset() below resets the statement, so release what it still owns first. */
+ 				stmt->conn->m->free_reference(stmt->conn);
+ 				mnd_pefree(stmt->execute_cmd_buffer.buffer, stmt->persistent);
++				if (stmt->error_info->error_list) {
++					zend_llist_clean(stmt->error_info->error_list);
++					mnd_pefree(stmt->error_info->error_list, s->persistent);
++					stmt->error_info->error_list = NULL;
++				}
+ 				memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
+ 				stmt->state = MYSQLND_STMT_INITTED;
+ 			}
