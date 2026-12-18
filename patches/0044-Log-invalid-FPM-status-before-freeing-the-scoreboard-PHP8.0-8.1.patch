@@ -1,0 +1,22 @@
+From 21302b5d20c1079405a09fa0299c118b8942dd98 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 10:52:36 +0530
+Subject: [PATCH] Log invalid FPM status values before freeing the scoreboard
+ copy
+
+The pool name belongs to the copy and must remain valid through zlog.
+
+diff --git a/sapi/fpm/fpm/fpm_status.c b/sapi/fpm/fpm/fpm_status.c
+index e296b5b7ce..5b367fa2ec 100644
+--- a/sapi/fpm/fpm/fpm_status.c
++++ b/sapi/fpm/fpm/fpm_status.c
+@@ -215,8 +215,8 @@ int fpm_status_handle_request(void) /* {{{ */
+ 		}
+ 
+ 		if (scoreboard_p->idle < 0 || scoreboard_p->active < 0) {
+-			fpm_scoreboard_free_copy(scoreboard_p);
+ 			zlog(ZLOG_ERROR, "[pool %s] invalid status values", scoreboard_p->pool);
++			fpm_scoreboard_free_copy(scoreboard_p);
+ 			SG(sapi_headers).http_response_code = 500;
+ 			sapi_add_header_ex(ZEND_STRL("Content-Type: text/plain"), 1, 1);
+ 			sapi_add_header_ex(ZEND_STRL("Expires: Thu, 01 Jan 1970 00:00:00 GMT"), 1, 1);
