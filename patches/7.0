@@ -10,6 +10,7 @@ sury/7.0/0127-Fix-bug-76895.patch
 sury/7.0/0338-Extract-public-key-portion-via-PEM-roundtrip.patch
 sury/7.0/0339-Fix-openssl-memory-leaks.patch
 sury/7.0/0341-Fix-SOAP-bailout-handling.patch
+sury/7.0/0347-Fix-bug-78804-Segmentation-fault-in-Locale-filterMat.patch
 0018-Escape-FPM-JSON-status-fields-PHP7.0-7.2.patch
 0016-Guard-session-settings-during-upload-progress-PHP7.0.patch
 0025-Use-IPv4-loopback-in-SOAP-test-PHP7.0-7.3.patch
