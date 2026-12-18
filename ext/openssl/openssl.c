@@ -2660,6 +2660,9 @@ PHP_FUNCTION(openssl_csr_get_public_key)
 	}
 
 	tpubkey=X509_REQ_get_pubkey(csr);
+	if (tpubkey == NULL) {
+		RETURN_FALSE;
+	}
 	RETVAL_RESOURCE(zend_list_insert(tpubkey, le_key));
 	return;
 }
