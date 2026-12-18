@@ -1,0 +1,43 @@
+From 5cebc625be4ae13bacfd8aeab9d1be4ac71f042e Mon Sep 17 00:00:00 2001
+From: txuna <b7712983@naver.com>
+Date: Mon, 26 May 2025 13:25:21 +0000
+Subject: [PATCH] Fix GH-18595: fpm_get_status segfault
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+This fixes null dereference error when calling fpm_get_status() and one
+of the children is just being created.
+
+Closes GH-18662
+
+Co-authored-by: Jakub Zelenka <bukka@php.net>
+
+Surý: php7.4/debian/patches/0197-Fix-GH-18595-fpm_get_status-segfault.patch
+
+diff --git a/sapi/fpm/fpm/fpm_request.c b/sapi/fpm/fpm/fpm_request.c
+index 0a6f6a7cfb..d70e409e4d 100644
+--- a/sapi/fpm/fpm/fpm_request.c
++++ b/sapi/fpm/fpm/fpm_request.c
+@@ -22,6 +22,7 @@
+ #include "zlog.h"
+ 
+ static const char *requests_stages[] = {
++	[FPM_REQUEST_CREATING]        = "Creating",
+ 	[FPM_REQUEST_ACCEPTING]       = "Idle",
+ 	[FPM_REQUEST_READING_HEADERS] = "Reading headers",
+ 	[FPM_REQUEST_INFO]            = "Getting request information",
+diff --git a/sapi/fpm/fpm/fpm_request.h b/sapi/fpm/fpm/fpm_request.h
+index 15bce58e4b..a6798cd598 100644
+--- a/sapi/fpm/fpm/fpm_request.h
++++ b/sapi/fpm/fpm/fpm_request.h
+@@ -19,7 +19,8 @@ const char *fpm_request_get_stage_name(int stage);
+ int fpm_request_last_activity(struct fpm_child_s *child, struct timeval *tv);
+ 
+ enum fpm_request_stage_e {
+-	FPM_REQUEST_ACCEPTING = 1,
++	FPM_REQUEST_CREATING,
++	FPM_REQUEST_ACCEPTING,
+ 	FPM_REQUEST_READING_HEADERS,
+ 	FPM_REQUEST_INFO,
+ 	FPM_REQUEST_EXECUTING,
