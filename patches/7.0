@@ -23,6 +23,7 @@ sury/7.0/0382-Fix-bug-78793-for-7.1-and-older-maker-note-entries-p.patch
 sury/7.0/0383-Fix-GHSA-r6x9-5r99-36j7-for-7.2-and-older-also-relea.patch
 sury/7.0/0384-Fix-GHSA-r6x9-5r99-36j7-for-7.2-and-older-also-free-.patch
 0043-Preserve-mysqlnd-statement-errors-on-prepare-failure-PHP7.0.patch
+0045-Preserve-mysqlnd-errors-on-prepare-retry-PHP7.0.patch
 0013-Backport-OpenSSL-4.0-compatibility-PHP7.0.patch
 0028-Fix-GH-24509-HTTP-Location-buffer-leak-PHP7.0-7.4.patch
 0029-Reject-incomplete-Apache-POST-reads-PHP7.0-8.0.patch
