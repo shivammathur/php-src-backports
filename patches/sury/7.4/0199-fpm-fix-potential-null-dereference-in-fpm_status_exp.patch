@@ -1,0 +1,25 @@
+From 753746dc93e1c1d325022302e21dd9c6ad67dac4 Mon Sep 17 00:00:00 2001
+From: Marcel Hernandez <e6990620@gmail.com>
+Date: Tue, 22 Sep 2026 00:09:01 +0200
+Subject: [PATCH] fpm: fix potential null dereference in
+ fpm_status_export_to_zval()
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Surý: php7.4/debian/patches/0199-fpm-fix-potential-null-dereference-in-fpm_status_exp.patch
+
+diff --git a/sapi/fpm/fpm/fpm_status.c b/sapi/fpm/fpm/fpm_status.c
+index 699960ff2d..ca3d538375 100644
+--- a/sapi/fpm/fpm/fpm_status.c
++++ b/sapi/fpm/fpm/fpm_status.c
+@@ -107,6 +107,9 @@ int fpm_status_export_to_zval(zval *status)
+ 	int i;
+ 
+ 	scoreboard_p = fpm_scoreboard_copy(NULL, 1);
++	if (!scoreboard_p) {
++		return -1;
++	}
+ 
+ 	now_epoch = time(NULL);
+ 	fpm_clock_get(&now);
