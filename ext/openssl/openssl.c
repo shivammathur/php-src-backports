@@ -2712,6 +2712,9 @@ PHP_FUNCTION(openssl_csr_get_subject)
 
 	array_init(return_value);
 	add_assoc_name_entry(return_value, NULL, subject, use_shortnames TSRMLS_CC);
+	if (csr_resource == -1) {
+		X509_REQ_free(csr);
+	}
 	return;
 }
 /* }}} */
@@ -2738,6 +2741,9 @@ PHP_FUNCTION(openssl_csr_get_public_key)
 	}
 
 	tpubkey=X509_REQ_get_pubkey(csr);
+	if (csr_resource == -1) {
+		X509_REQ_free(csr);
+	}
 	if (tpubkey == NULL) {
 		RETURN_FALSE;
 	}
