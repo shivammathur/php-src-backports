@@ -1,0 +1,46 @@
+From d496dc51773cffc3c80f0d8b123f5c4c27eaac45 Mon Sep 17 00:00:00 2001
+From: Nikita Popov <nikita.ppv@gmail.com>
+Date: Fri, 21 Jun 2019 14:17:05 +0200
+Subject: [PATCH] Fix CSR leaks in openssl
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+PHP 5.6 never got this change (PHP 7.2.21): openssl_csr_get_subject() and
+openssl_csr_get_public_key() do not free a CSR that they parsed from a
+string. In openssl_csr_get_public_key() the change is made on top of
+"Extract public key portion via PEM roundtrip", which removed the
+duplicated CSR.
+
+(cherry picked from commit e0bafc6da440f5b028453ca19d012d6a02234fc8)
+
+Surý: php5.6/debian/patches/0385-Fix-CSR-leaks-in-openssl.patch
+
+diff --git a/ext/openssl/openssl.c b/ext/openssl/openssl.c
+index 6392dba66d..555b55ae7f 100644
+--- a/ext/openssl/openssl.c
++++ b/ext/openssl/openssl.c
+@@ -3198,7 +3198,10 @@ PHP_FUNCTION(openssl_csr_get_subject)
+ 
+ 	array_init(return_value);
+ 	add_assoc_name_entry(return_value, NULL, subject, use_shortnames TSRMLS_CC);
+-	return;
++
++	if (csr_resource == -1) {
++		X509_REQ_free(csr);
++	}
+ }
+ /* }}} */
+ 
+@@ -3243,6 +3246,11 @@ PHP_FUNCTION(openssl_csr_get_public_key)
+ 	tpubkey = orig_key ? php_openssl_extract_public_key(orig_key) : NULL;
+ 	EVP_PKEY_free(orig_key);
+ 
++	if (csr_resource == -1) {
++		/* We need to free the original CSR if it was freshly created */
++		X509_REQ_free(csr);
++	}
++
+ 	if (tpubkey == NULL) {
+ 		RETURN_FALSE;
+ 	}
