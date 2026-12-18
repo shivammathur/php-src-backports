@@ -16,6 +16,7 @@ sury/7.0/0348-Fix-CSR-leaks-in-openssl.patch
 0016-Guard-session-settings-during-upload-progress-PHP7.0.patch
 0025-Use-IPv4-loopback-in-SOAP-test-PHP7.0-7.3.patch
 0017-Restrict-SOAP-element-lookups-PHP7.0-7.1.patch
+sury/7.0/0379-Fix-GHSA-m8rr-4c36-8gq4-cast-the-d-value-check-to-un.patch
 0021-Release-failed-PostgreSQL-conversions-PHP7.0-7.1.patch
 0013-Backport-OpenSSL-4.0-compatibility-PHP7.0.patch
 0028-Fix-GH-24509-HTTP-Location-buffer-leak-PHP7.0-7.4.patch
