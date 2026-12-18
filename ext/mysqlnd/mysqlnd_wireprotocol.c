@@ -1914,6 +1914,11 @@ php_mysqlnd_rowp_read(void * _packet, MYSQLND_CONN_DATA * conn TSRMLS_DC)
 	packet->header.size = data_size;
 	packet->row_buffer->app = data_size;
 
+	if (!data_size) {
+		php_error_docref(NULL TSRMLS_CC, E_WARNING, "Premature end of row packet");
+		ret = FAIL;
+		goto end;
+	}
 	if (ERROR_MARKER == (*(p = packet->row_buffer->ptr))) {
 		/*
 		   Error message as part of the result set,
