@@ -369,6 +369,10 @@ static int firebird_fetch_blob(pdo_stmt_t *stmt, int colno, zval *result, ISC_QU
 
 fetch_blob_end:
 	if (isc_close_blob(H->isc_status, &blobh)) {
+		if (retval && len) {
+			zval_ptr_dtor_str(result);
+			ZVAL_NULL(result);
+		}
 		RECORD_ERROR(stmt);
 		return 0;
 	}
