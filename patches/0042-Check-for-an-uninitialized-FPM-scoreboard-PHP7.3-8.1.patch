@@ -1,0 +1,24 @@
+From 841301763d3d960e50c166281b73117cd4561ea2 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 09:54:02 +0530
+Subject: [PATCH] Check for a missing FPM scoreboard before copying its
+ processes
+
+fpm_get_status() can run during OPcache preloading, before the worker
+scoreboard exists. Return NULL before reading nprocs so the status
+exporter can return false, as it did before GH-19974.
+
+diff --git a/sapi/fpm/fpm/fpm_scoreboard.c b/sapi/fpm/fpm/fpm_scoreboard.c
+index 556b0dddef..ed7c200ff1 100644
+--- a/sapi/fpm/fpm/fpm_scoreboard.c
++++ b/sapi/fpm/fpm/fpm_scoreboard.c
+@@ -231,6 +231,9 @@ struct fpm_scoreboard_s *fpm_scoreboard_copy(struct fpm_scoreboard_s *scoreboard
+ 
+ 	if (!scoreboard) {
+ 		scoreboard = fpm_scoreboard_get();
++		if (!scoreboard) {
++			return NULL;
++		}
+ 	}
+ 
+ 	if (copy_procs) {
