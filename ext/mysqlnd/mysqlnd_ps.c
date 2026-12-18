@@ -458,8 +458,14 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 	DBG_RETURN(PASS);
 
 fail:
+	if (!stmt->error_info->error_no && stmt->conn->error_info->error_no) {
+		COPY_CLIENT_ERROR(*stmt->error_info, *stmt->conn->error_info);
+	}
 	if (stmt_to_prepare != stmt && s_to_prepare) {
 		s_to_prepare->m->dtor(s_to_prepare, TRUE TSRMLS_CC);
+		if (stmt->error_info->error_no) {
+			COPY_CLIENT_ERROR(*stmt->conn->error_info, *stmt->error_info);
+		}
 	}
 	stmt->state = MYSQLND_STMT_INITTED;
 
