@@ -1870,6 +1870,11 @@ php_mysqlnd_rowp_read(MYSQLND_CONN_DATA * conn, void * _packet)
 										packet_type_to_statistic_packet_count[PROT_ROW_PACKET],
 										1);
 
+	if (!data_size) {
+		php_error_docref(NULL, E_WARNING, "Premature end of row packet");
+		DBG_RETURN(FAIL);
+	}
+
 	/*
 	  packet->row_buffer->ptr is of size 'data_size'
 	  in pre-7.0 it was really 'data_size + 1' although it was counted as 'data_size'
