@@ -1,0 +1,59 @@
+From 72328e69ef3141500f72d1c61b5a3bc72e90edeb Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 10:52:35 +0530
+Subject: [PATCH] Keep mysqlnd statement errors intact when reading the prepare
+ EOF fails
+
+Free the partial result without clearing the statement's error storage,
+connection or command buffer. Copy the connection error to the caller's
+statement before a temporary statement can be destroyed.
+
+A server statement ID can already exist when the last metadata read
+fails. Use the reprepare path on retry so the old ID is closed.
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index 12aa39b864..e29ca60041 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -340,21 +340,9 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
+ 	conn->payload_decoder_factory->m.init_eof_packet(&fields_eof);
+ 	if (FAIL == (ret = PACKET_READ(conn, &fields_eof))) {
+ 		if (stmt->result) {
+-			stmt->result->m.free_result_contents(stmt->result);
+-			if (stmt->result->conn) {
+-				stmt->result->conn->m->free_reference(stmt->result->conn);
+-				stmt->result->conn = NULL;
+-			}
+-			mysqlnd_mempool_destroy(stmt->result->memory_pool);
+-			/* The memset() below resets the statement, so release what it still owns first. */
+-			conn->m->free_reference(conn);
+-			mnd_efree(stmt->execute_cmd_buffer.buffer);
+-			/* XXX: This will crash, because we will null also the methods.
+-				But seems it happens in extreme cases or doesn't. Should be fixed by exporting a function
+-				(from mysqlnd_driver.c?) to do the reset.
+-				This bad handling is also in mysqlnd_result.c
+-			*/
+-			memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
++			stmt->result->m.free_result_internal(stmt->result);
++			stmt->result = NULL;
++			stmt->field_count = stmt->param_count = 0;
+ 			stmt->state = MYSQLND_STMT_INITTED;
+ 		}
+ 	} else {
+@@ -390,7 +378,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 	SET_EMPTY_ERROR(stmt->error_info);
+ 	SET_EMPTY_ERROR(conn->error_info);
+ 
+-	if (stmt->state > MYSQLND_STMT_INITTED) {
++	if (stmt->state > MYSQLND_STMT_INITTED || stmt->stmt_id) {
+ 		/* See if we have to clean the wire */
+ 		if (stmt->state == MYSQLND_STMT_WAITING_USE_OR_STORE) {
+ 			/* Do implicit use_result and then flush the result */
+@@ -455,6 +443,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 		if (FAIL == result->m.read_result_metadata(result, conn) ||
+ 			FAIL == mysqlnd_stmt_prepare_read_eof(s_to_prepare))
+ 		{
++			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}

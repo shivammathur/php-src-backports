@@ -1,0 +1,52 @@
+From 77dcee6bfb085ec06fd6696a1ea7cf58b2fe0765 Mon Sep 17 00:00:00 2001
+From: Shivam Mathur <shivam_jpr@hotmail.com>
+Date: Fri, 18 Dec 2026 10:52:36 +0530
+Subject: [PATCH] Keep mysqlnd statement errors intact when reading the prepare
+ EOF fails
+
+Free the partial result without clearing the statement's error storage,
+connection or command buffer. Copy the connection error to the caller's
+statement before a temporary statement can be destroyed.
+
+A server statement ID can already exist when the last metadata read
+fails. Use the reprepare path on retry so the old ID is closed.
+
+diff --git a/ext/mysqlnd/mysqlnd_ps.c b/ext/mysqlnd/mysqlnd_ps.c
+index dcbfeefe5d..9a560da94b 100644
+--- a/ext/mysqlnd/mysqlnd_ps.c
++++ b/ext/mysqlnd/mysqlnd_ps.c
+@@ -370,15 +370,8 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
+ 	if (FAIL == (ret = PACKET_READ(conn, &fields_eof))) {
+ 		if (stmt->result) {
+ 			stmt->result->m.free_result_contents(stmt->result);
+-			/* The memset() below resets the statement, so release what it still owns first. */
+-			conn->m->free_reference(conn);
+-			mnd_efree(stmt->execute_cmd_buffer.buffer);
+-			/* XXX: This will crash, because we will null also the methods.
+-				But seems it happens in extreme cases or doesn't. Should be fixed by exporting a function
+-				(from mysqlnd_driver.c?) to do the reset.
+-				This bad handling is also in mysqlnd_result.c
+-			*/
+-			memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
++			stmt->result = NULL;
++			stmt->field_count = stmt->param_count = 0;
+ 			stmt->state = MYSQLND_STMT_INITTED;
+ 		}
+ 	} else {
+@@ -412,7 +405,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 	SET_EMPTY_ERROR(stmt->error_info);
+ 	SET_EMPTY_ERROR(conn->error_info);
+ 
+-	if (stmt->state > MYSQLND_STMT_INITTED) {
++	if (stmt->state > MYSQLND_STMT_INITTED || stmt->stmt_id) {
+ 		/*
+ 		  Create a new prepared statement and destroy the previous one.
+ 		*/
+@@ -481,6 +474,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
+ 		if (FAIL == result->m.read_result_metadata(result, conn) ||
+ 			FAIL == mysqlnd_stmt_prepare_read_eof(s))
+ 		{
++			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
+ 			goto fail;
+ 		}
+ 	}
