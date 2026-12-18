@@ -370,15 +370,8 @@ mysqlnd_stmt_prepare_read_eof(MYSQLND_STMT * s)
 	if (FAIL == (ret = PACKET_READ(conn, &fields_eof))) {
 		if (stmt->result) {
 			stmt->result->m.free_result_contents(stmt->result);
-			/* The memset() below resets the statement, so release what it still owns first. */
-			conn->m->free_reference(conn);
-			mnd_efree(stmt->execute_cmd_buffer.buffer);
-			/* XXX: This will crash, because we will null also the methods.
-				But seems it happens in extreme cases or doesn't. Should be fixed by exporting a function
-				(from mysqlnd_driver.c?) to do the reset.
-				This bad handling is also in mysqlnd_result.c
-			*/
-			memset(stmt, 0, sizeof(MYSQLND_STMT_DATA));
+			stmt->result = NULL;
+			stmt->field_count = stmt->param_count = 0;
 			stmt->state = MYSQLND_STMT_INITTED;
 		}
 	} else {
@@ -412,7 +405,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 	SET_EMPTY_ERROR(stmt->error_info);
 	SET_EMPTY_ERROR(conn->error_info);
 
-	if (stmt->state > MYSQLND_STMT_INITTED) {
+	if (stmt->state > MYSQLND_STMT_INITTED || stmt->stmt_id) {
 		/*
 		  Create a new prepared statement and destroy the previous one.
 		*/
@@ -481,6 +474,7 @@ MYSQLND_METHOD(mysqlnd_stmt, prepare)(MYSQLND_STMT * const s, const char * const
 		if (FAIL == result->m.read_result_metadata(result, conn) ||
 			FAIL == mysqlnd_stmt_prepare_read_eof(s))
 		{
+			COPY_CLIENT_ERROR(stmt->error_info, *conn->error_info);
 			goto fail;
 		}
 	}
